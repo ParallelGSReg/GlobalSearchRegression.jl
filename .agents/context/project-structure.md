@@ -145,6 +145,9 @@ benchmark/
 
 ## Naming
 
+- `Reproducibility/` keeps its capital letter on purpose: the published JuliaCon 2019 paper
+  links to `tree/master/Reproducibility`, GitHub does not redirect a renamed path, and a
+  case-only rename breaks existing clones on macOS and Windows. Every new folder is lowercase.
 - Source files in lowercase with underscores (`residual_tests.jl`), named after their concern;
   one concern per file.
 - Function and type names follow the [coding standards](../rules/coding-standards.md#naming) and
