@@ -1,9 +1,10 @@
-# GlobalSearchRegression [![Build Status](https://travis-ci.org/ParallelGSReg/GlobalSearchRegression.jl.svg?branch=master)](https://travis-ci.org/ParallelGSReg/GlobalSearchRegression.jl) [![codecov](https://codecov.io/gh/ParallelGSReg/GlobalSearchRegression.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/ParallelGSReg/GlobalSearchRegression.jl) [![](https://img.shields.io/badge/docs-latest-blue.svg)](https://parallelgsreg.github.io/GlobalSearchRegression.jl/) [![DOI](https://zenodo.org/badge/127349945.svg)](https://zenodo.org/badge/latestdoi/127349945)
+# GlobalSearchRegression [![Tests](https://github.com/ParallelGSReg/GlobalSearchRegression.jl/actions/workflows/tests.yaml/badge.svg?branch=master)](https://github.com/ParallelGSReg/GlobalSearchRegression.jl/actions/workflows/tests.yaml) [![codecov](https://codecov.io/gh/ParallelGSReg/GlobalSearchRegression.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/ParallelGSReg/GlobalSearchRegression.jl) [![Docs](https://img.shields.io/badge/docs-latest-blue.svg)](https://parallelgsreg.github.io/GlobalSearchRegression.jl/) [![DOI](https://zenodo.org/badge/127349945.svg)](https://zenodo.org/badge/latestdoi/127349945)
 
 ## Abstract
+
 GlobalSearchRegression is both the world-fastest all-subset-regression command (a widespread tool for automatic model/feature selection) and a first-step to develop a coherent framework to [merge](http://web.stanford.edu/class/ee380/Abstracts/140129-slides-Machine-Learning-and-Econometrics.pdf) Machine Learning and Econometric algorithms.
 
-Written in Julia, it is a High Performance Computing version of the [Stata-gsreg](https://www.researchgate.net/profile/Pablo_Gluzmann/publication/264782750_Global_Search_Regression_A_New_Automatic_Model-selection_Technique_for_Cross-section_Time-series_and_Panel-data_Regressions/links/53eed18a0cf23733e812c10d/Global-Search-Regression-A-New-Automatic-Model-selection-Technique-for-Cross-section-Time-series-and-Panel-data-Regressions.pdf?origin=publication_detail) command (get the original code [here](https://ideas.repec.org/c/boc/bocode/s457737.html)). In a multicore personal computer (we use a Threadripper 1950x build for benchmarks), it runs up-to 3165 times faster than the original Stata-code and up-to 197 times faster than well-known R-alternatives ([pdredge](https://www.rdocumentation.org/packages/MuMIn/versions/1.42.1/topics/pdredge)).
+Written in Julia, it is a High Performance Computing version of the [Stata-gsreg](https://www.researchgate.net/profile/Pablo_Gluzmann/publication/264782750_Global_Search_Regression_A_New_Automatic_Model-selection_Technique_for_Cross-section_Time-series_and_Panel-data_Regressions/links/53eed18a0cf23733e812c10d/Global-Search-Regression-A-New-Automatic-Model-selection-Technique-for-Cross-section-Time-series-and-Panel-data-Regressions.pdf?origin=publication_detail) command (get the [original Stata code](https://ideas.repec.org/c/boc/bocode/s457737.html)). In a multicore personal computer (we use a Threadripper 1950x build for benchmarks), it runs up-to 3165 times faster than the original Stata-code and up-to 197 times faster than well-known R-alternatives ([pdredge](https://www.rdocumentation.org/packages/MuMIn/versions/1.42.1/topics/pdredge)).
 
 Notwithstanding, GlobalSearchRegression main focus is not only on execution-times but also on progressively combining Machine Learning  algorithms with Econometric diagnosis tools into a friendly Graphical User Interface ([GUI](https://github.com/ParallelGSReg/GlobalSearchRegressionGUI.jl)) to simplify embarrassingly parallel quantitative-research.
 
@@ -14,17 +15,20 @@ However, problems focusing on causal inference require five important econometri
 For all these reasons, researchers increasingly prefer advanced all-subset-regression approaches, choosing among alternative models by means of in-sample and/or out-of-sample criteria, model averaging results, bayesian priors for theoretical bounds on covariates coefficients and different residual constraints. While still unfeasible for large problems (choosing among hundreds of covariates), hardware and software innovations allow researchers to implement this approach in many different scientific projects, choosing among one billion models in a few hours using standard personal computers.
 
 ## Installation
-GlobalSearchRegression requires [Julia 1.6.7 ](https://julialang.org/downloads/platform.html) (or newer releases) to be previously installed in your computer. Then, start Julia and type "]" (without double quotes) to open the package manager.
+
+GlobalSearchRegression requires [Julia 1.6.7](https://julialang.org/downloads/platform.html) (or newer releases) to be previously installed in your computer. Then, start Julia and type "]" (without double quotes) to open the package manager.
 
 ```julia
 julia> ]
 pkg>
 ```
+
 After that, just install GlobalSearchRegression by typing "add GlobalSearchRegression"
 
 ```julia
 pkg> add GlobalSearchRegression
 ```
+
 Optionally, some users could also find interesting to install CSV and DataFrames packages to allow for additional I/O functionalities.
 
 ```julia
@@ -32,36 +36,47 @@ pkg> add CSV DataFrames
 ```
 
 ## Basic Usage
+
 To run the simplest analysis just type:
 
 ```julia
 julia> using GlobalSearchRegression, DelimitedFiles
 julia> dataname = readdlm("path_to_your_data/your_data.csv", ',', header=true)
 ```
+
 and
 
 ```julia
 julia> gsreg("your_dependent_variable your_explanatory_variable_1 your_explanatory_variable_2 your_explanatory_variable_3 your_explanatory_variable_4", dataname)
 ```
+
 or
+
 ```julia
 julia> gsreg("your_dependent_variable *", dataname)
 ```
+
 It performs an Ordinary Least Squares - all subset regression (OLS-ASR) approach to choose the best model among 2<sup>n</sup>-1 alternatives (in terms of in-sample accuracy, using the adjusted R<sup>2</sup>), where:
+
 * DelimitedFiles is the Julia buit-in package we use to read data from csv files (throught its readdlm function);
 * "path_to_your_data/your_data.csv" is a string that indentifies your comma-separated database, allowing for missing observations. It's assumed that your database first row is used to identify variable names;
 * gsreg is the GlobalSearchRegression function that estimates all-subset-regressions (e.g. all-possible covariate combinations). In its simplest form, it has two arguments separated by a comma;
-* The first gsreg argument is the general unrestricted model (GUM). It must be typed between double quotes. Its first string is the dependent variable name (csv-file names must be respected, remember that Julia is case sensitive). After that, you can include as many explanatory variables as you want. Alternative, you can replace covariates by wildcars as in the example above (e.g. * for all other variables in the csv-files, or qwert* for all other variables in the csv-file with names starting by "qwert"); and
+* The first gsreg argument is the general unrestricted model (GUM). It must be typed between double quotes. Its first string is the dependent variable name (csv-file names must be respected, remember that Julia is case sensitive). After that, you can include as many explanatory variables as you want. Alternative, you can replace covariates by wildcars as in the example above (e.g. *for all other variables in the csv-files, or qwert* for all other variables in the csv-file with names starting by "qwert"); and
 * The second gsreg argument is name of the object containing your database. Following the example above, it must match the name you use in dataname = readdlm("path_to_your_data/your_data.csv", ',', header=true)
 
 ## Advanced usage
+
 ### Alternative data input
+
 Databases can also be handled with CSV/DataFrames packages. To do so, remember to install them by using the add command in the Julia's package manager. Once it is done, just type:
+
 ```julia
 ]
 pkg> add CSV, DataFrames
 ```
+
 then return with backspace to main REPL interface
+
 ```julia
 julia> using GlobalSearchRegression, CSV, DataFrames
 julia> data = CSV.read("path_to_your_data/your_data.csv", DataFrame)
@@ -69,7 +84,9 @@ julia> gsreg("y *", data)
 ```
 
 ### Alternative GUM syntax
+
 The general unrestricted model (GUM; the gsreg function first argument) can be written in many different ways, looking for a smooth transition for R and Stata users.
+
 ```julia
 # Stata like
 julia> gsreg("y x1 x2 x3", data)
@@ -91,8 +108,11 @@ julia> gsreg("y x1 z*", data)
 julia> gsreg("y ~ x*", data)
 julia> gsreg("y ~ .", data)
 ```
+
 ### Additional options
+
 GlobalSearchRegression advanced properties include almost all Stata-GSREG options but also additional features. Overall, our Julia's version has the following options:
+
 * intercept::Union{Nothing, Bool}: by default the GUM includes an intercept as a fixed covariate (e.g. it's included in every model). Alternatively, users can erase it by selecting the intercept=false boolean option.
 * estimator::Union{Nothing, String}: can be either "ols" or "ols_fe". The latter performs the OLS estimator on the modified panel dataset obtained from applying the "within transformation" to the original data. panel_id and time options must be identified to use estimator="ols_fe".
 * fixedvars::Union{Nothing, Symbol, Vector{Symbol}}: if you have some interest variables that should remain ubiquitous, use this gsreg option to identify variables that will be used in all regressions (i.e. fixedvars = [:x1, x2]). fixedvars cannot be also included in the equation.
@@ -110,8 +130,8 @@ GlobalSearchRegression advanced properties include almost all Stata-GSREG option
 * orderresults::Union{Nothing, Bool}: a boolean option to determine whether models should be sorted (by the user' specified information criteria) or not. By default there is no sorting performed (orderresults=false). It must be noticed that setting orderresults=true and method="svd_64" will significantly increase execution times.
 * parallel::Union{Nothing, Int}: the most important option. It defines how many workers will be asigned to GlobalSearchRegresssion in order to parallelize calcultions. Using physical cores, speed-up is impressive. It is even superlinear with small databases (exploiting LLC multiplication). Notwidhstanding, speed-up efficiency decreases with logical cores (e.g. enabling hyperthreading). In order to use this option, julia must be initialized with the -p auto option or additional processors must be enables (with the addprocs(#) option, see the example below). Otherwise, Julia will only use one core and the parallel option of GlobalSearchRegression will not be available.
 
-    
 ## Full-syntax example
+
 This is a full-syntax example, assuming Julia 1.0.1 (or newer version), GlobalSearchRegression and DataFrames are already installed in a quad-core personal computer.
 To enable parallelism, the Distributed package (including its addprocs command) must be activated before GlobalSearchRegression (in three different lines, one for Distributed, one for addprocs() and the other for GlobalSearchRegreesion, see the example below).
 
@@ -179,18 +199,18 @@ julia> addprocs()
 julia> n = nworkers()
 
 # GlobalSearchRegression implementation
-julia> using GlobalSearchRegression, 
+julia> using GlobalSearchRegression,
 julia> model=gsreg(
-                   "y x1 x3", 
-                   panel_data; 
-                   fixedvars = [:x2, :x4], 
-                   time = :time, 
-                   panel_id = :id, 
-                   estimator = "ols_fe", 
-                   method="cho_32", 
-                   ttest=true, 
-                   residualtests = true, 
-                   paneltests = true, 
+                   "y x1 x3",
+                   panel_data;
+                   fixedvars = [:x2, :x4],
+                   time = :time,
+                   panel_id = :id,
+                   estimator = "ols_fe",
+                   method="cho_32",
+                   ttest=true,
+                   residualtests = true,
+                   paneltests = true,
                    criteria=[:r2adj, :bic, :aic],
                    modelavg=true,
                    resultscsv="panel_data4.csv",
@@ -198,8 +218,11 @@ julia> model=gsreg(
                    )
 julia> println(model)
 ```
+
 ## Limitations
+
 GlobalSearchRegression.jl is not able to handle databases with perfectly-collinear covariates. An error message will be retreived and users will have to select a new database with just one of these perfectly-colllinear variables. Similarly, it is not possible yet to include categorical variables as potential covariates. They should be transformed into dummmy variables before using GlobalSearchRegression.jl. Finally, string variables are not allowed.
 
 ## Credits
+
 The GSReg module, which perform regression analysis, was written primarily by [Demian Panigo](https://github.com/dpanigo/), [Pablo Gluzmann](https://github.com/gluzmanngmail), [Valentín Mari](https://github.com/vmari/), [Adán Mauri Ungaro](https://github.com/adanmauri/) and [Nicolas Monzon](https://github.com/nicomzn) with the collaboration of [Esteban Mocskos](https://github.com/emocskos). The GlobalSearchRegression.jl module was inpired by GSReg for Stata, written by [Pablo Gluzmann](https://github.com/gluzmanngmail) and [Demian Panigo](https://github.com/dpanigo/).

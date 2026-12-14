@@ -68,7 +68,7 @@ mutable struct GSRegResult
             unique_ids::Union{Nothing, Array{Int}},
             unique_times::Union{Nothing, Array{Int}},
             time_column::Union{Nothing, Array{Int}},
-            fixedvars::Union{Nothing, Symbol, Array{Symbol}},  
+            fixedvars::Union{Nothing, Symbol, Array{Symbol}},
             fixedvars_colnum::Union{Nothing, Array{Int}},
             vce::Union{Nothing, String},
         )
@@ -84,7 +84,7 @@ mutable struct GSRegResult
             if fixedvars !== nothing
                 push!(fixedvars, :_cons)
                 fixedvars_colnum = push!(fixedvars_colnum, size(data, 2))
-            else 
+            else
                 fixedvars = [:_cons]
                 fixedvars_colnum = [size(data, 2)]
             end

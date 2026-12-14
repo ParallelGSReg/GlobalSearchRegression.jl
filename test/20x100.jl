@@ -10,5 +10,3 @@ a3=@elapsed gsreg("y x*", data; method="cho_32", parallel=16)
 println("svd_32: ", a1,  " seconds")
 println("qr_32: ", a2,  " seconds")
 println("cho_32: ", a3,  " seconds")
-
-

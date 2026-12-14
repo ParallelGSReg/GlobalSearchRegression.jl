@@ -1,5 +1,5 @@
 function gsreg(
-    equation::Union{String, Vector{String}, Vector{Symbol}}, 
+    equation::Union{String, Vector{String}, Vector{Symbol}},
 	data::Union{DataFrames.DataFrame, Array, Tuple, Matrix, Array{Union{Float64,Missing}}, Array{Union{Float32,Missing}}, Array{Union{Float16,Missing}}, Nothing};
     datanames::Union{Nothing, Vector{String}, Vector{Symbol}} = nothing,
     intercept::Union{Nothing, Bool} = INTERCEPT_DEFAULT,

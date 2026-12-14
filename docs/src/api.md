@@ -1,3 +1,5 @@
+# API
+
 ```@autodocs
 Modules = [GlobalSearchRegression]
 ```

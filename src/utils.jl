@@ -35,13 +35,13 @@ Aggregation of main estimation instructions for inner loop in core.gsreg_single_
     df_e = nobs - ncoef                     # degrees of freedom
     var_er = var(er)						# variance of residuals
     rmse = sqrt(sse / nobs)                 # root mean squared error
-    r2 = 1 - var_er / var(depvar_data)      # model R-squared  
+    r2 = 1 - var_er / var(depvar_data)      # model R-squared
     if ttest
         if vce === nothing
             bstd = compute_beta_std(fact, met, sse, df_e, ncoef)
         elseif vce == "cluster"
             bstd = compute_beta_std_cluster(expvars_data, er, panel_id_column, fact, met)
-        else 
+        else
             bstd = compute_beta_std_robust(expvars_data, er, fact, met)
         end
     end
@@ -76,11 +76,11 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, in_sample
             # Standard White heteroskedasticity test
             ŷ = expvars_data * b
             regmatw = hcat((ŷ .^ 2), ŷ, ones(size(ŷ, 1)))
-            residw= ols_small(er2, regmatw, met) 
+            residw= ols_small(er2, regmatw, met)
             rsqw = 1 - dot(residw, residw) / dot(er2, er2) # uncentered R^2
             statisticw = nobs * rsqw
-            wtest = ccdf(Chisq(2), statisticw)   
-            if time !== nothing 
+            wtest = ccdf(Chisq(2), statisticw)
+            if time !== nothing
                 # Breusch-Godfrey serial correlation test
                 lag = 1
                 elag = zeros(Float64, nobs, lag)
@@ -122,7 +122,7 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, in_sample
             v_reduced = reduce((acc, x) -> extract_last_observation(acc, x, v), panel_id_indices; init=zeros(T, id_count))
             si_reduced = reduce((acc, x) -> extract_last_observation(acc, x, si), panel_id_indices; init=zeros(T, id_count))
             siS = (si_reduced .- var_er * (nobs - 1) / nobs) .^ 2
-            wald .= siS ./ v_reduced  
+            wald .= siS ./ v_reduced
             waldval = sum((wald))
             panelwtest = ccdf(Chisq(id_count), waldval)
 
@@ -199,8 +199,8 @@ function GSPR_panel_tests(paneltests, SSB, id_count, sse, nobs, ncoef, unique_ti
         df = n_groups * (n_groups - 1) / 2
         bplm = ccdf(Chisq(df), tsig)
     end
-    return anovastatistic, bplm  
-end          
+    return anovastatistic, bplm
+end
 
 """
 Function to store estimation results of the inner loop in core.gsreg_single_proc_result!() function ============= RESIDUALTESTS AND PANELTESTS !== NOTHING (V1)
@@ -225,7 +225,7 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
     results[order, header[:rmse]] = datatype(rmse)
     results[order, header[:order]] = 0
 
-    if residualtests !== nothing && residualtests    
+    if residualtests !== nothing && residualtests
         results[order, header[:normtest]] = jbtest
         if panel_id !== nothing
             results[order, header[:hettest]] = panelwtest
@@ -233,7 +233,7 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
         else
             results[order, header[:hettest]] = wtest
             if time !== nothing
-                results[order, header[:corrtest]] = bgtest 
+                results[order, header[:corrtest]] = bgtest
             end
         end
     end
@@ -353,7 +353,7 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
     results[order, header[:rmse]] = datatype(rmse)
     results[order, header[:order]] = 0
 
-    if residualtests !== nothing && residualtests    
+    if residualtests !== nothing && residualtests
         results[order, header[:normtest]] = jbtest
         if panel_id !== nothing
             results[order, header[:hettest]] = panelwtest
@@ -361,7 +361,7 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
         else
             results[order, header[:hettest]] = wtest
             if time !== nothing
-                results[order, header[:corrtest]] = bgtest 
+                results[order, header[:corrtest]] = bgtest
             end
         end
     end
@@ -482,7 +482,7 @@ end
         # Ensure `x` is a 2D matrix
         #if length(size(x)) == 1
         #    x = reshape(x, :, 1)  # Reshape to a column vector (matrix with one column)
-        #end     
+        #end
         if met == 'q'
             er = y - x * (qr(x) \ y)
         elseif met == 'c'
@@ -498,7 +498,7 @@ end
 
 
 """
-Function to compute standard deviation of coefficient 
+Function to compute standard deviation of coefficient
 to be used in ttest estimation
 # Arguments
 - fact: factorization of the matrix
@@ -909,7 +909,7 @@ function get_result_header(expvars, fixedvars, ttest, residualtests, time, crite
 	header[:index] = get_data_position(:index, expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
     if fixedvars !== nothing
         all_vars = vcat(expvars, fixedvars)
-    else 
+    else
         all_vars = expvars
     end
 	for var in all_vars
@@ -1010,7 +1010,7 @@ function in_sample_mask_func(panel_id_column::Union{Nothing, Vector{Int}}, id_co
     current_id = panel_id_column[end]
     count = 0
     for i in reverse(1:nobsmask)
-        id = panel_id_column[i]  
+        id = panel_id_column[i]
         if id == current_id
             count += 1
         else
@@ -1050,7 +1050,7 @@ function validate_parameters(estimator, equation, panel_id, data, datanames, tim
         elseif parallel < 1
             error(INVALID_NUMBER_OF_WORKERS)
         end
-    end 
+    end
     if outsample != OUTSAMPLE_DEFAULT
         if outsample < 0
             error(OUTSAMPLE_LOWER_VALUE)
@@ -1128,14 +1128,14 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
                 panel_id_column_filtered = panel_id_column[in_sample_mask]
                 y_filtered = y[in_sample_mask]
                 overall_mean = mean(y_filtered)  # This line has been moved
-                SSB = sum((sum(panel_id_column_filtered .== id) * 
-                            (mean(y_filtered[panel_id_column_filtered .== id]) - overall_mean)^2 
+                SSB = sum((sum(panel_id_column_filtered .== id) *
+                            (mean(y_filtered[panel_id_column_filtered .== id]) - overall_mean)^2
                             for id in unique_ids))  # This line has been moved
             else
                 in_sample_mask = in_sample_mask_func(panel_id_column, id_count, outsample, size(data, 1))
             end
         end
-    end             
+    end
     fixedvars_colnum=nothing
     if fixedvars !== nothing
         fixedvars_colnum = Int[]
