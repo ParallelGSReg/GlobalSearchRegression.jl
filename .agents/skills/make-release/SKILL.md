@@ -48,9 +48,9 @@ every step that reaches outside the repo waits for the user's explicit go-ahead.
 7. **Watch the registry PR** (`gh pr view <n> -R JuliaRegistries/General`): AutoMerge checks it
    and merges it after its waiting period. A failed check is fixed in this repo, never in the
    registry PR; a fix means a new patch version.
-8. **Check the tag**: once the registry merges, `TagBot.yml` creates the tag `vX.Y.Z` and its
+8. **Check the tag**: once the registry merges, `tagbot.yaml` creates the tag `vX.Y.Z` and its
    GitHub release (`gh release view vX.Y.Z`). If it did not within a day, run it by hand:
-   `gh workflow run TagBot.yml`.
+   `gh workflow run tagbot.yaml`.
 9. **Report** the version, the registry PR, the tag and the release URL.
 
 ## Safety Rules

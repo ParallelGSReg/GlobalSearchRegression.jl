@@ -111,8 +111,8 @@ are excluded ([guardrail 8](.agents/rules/architecture-guardrails.md)).
 
 **CI.** `tests.yaml` runs the test suite on the LTS and the latest Julia on Linux, and the latest
 on macOS (Apple Silicon). `checks.yaml` runs `make check` and a gitleaks scan of the whole
-history. `pr-text.yaml` runs the attribution check on the PR title and body. `TagBot.yml` tags a
-release after the registry merges it, and `CompatHelper.yml` proposes compat bumps for the Julia
+history. `pr-text.yaml` runs the attribution check on the PR title and body. `tagbot.yaml` tags a
+release after the registry merges it, and `compat-helper.yaml` proposes compat bumps for the Julia
 dependencies; Dependabot proposes updates to the actions and the hooks.
 
 **Versions.** Pinned, adopted after a 14-day cooldown: actions by commit SHA in the workflows,
