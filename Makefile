@@ -35,7 +35,7 @@ endef
 
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check test lint-docs lint-workflows sync-agents check-agents
+.PHONY: help setup check test lint-docs check-docs lint-workflows sync-agents check-agents
 
 help:
 	$(call HELP,GlobalSearchRegression.jl - repo commands)
@@ -70,6 +70,9 @@ test: ## the test suite (Aqua included), what tests.yaml runs; a few minutes
 
 lint-docs: ## Markdown (markdownlint)
 	@$(PRE_COMMIT) run markdownlint-cli2 --all-files
+
+check-docs: ## fail on a broken relative link or #anchor in the Markdown docs
+	@python3 tooling/check_docs.py
 
 lint-workflows: ## the GitHub workflows: actionlint, and zizmor for their security
 	@$(PRE_COMMIT) run actionlint --all-files

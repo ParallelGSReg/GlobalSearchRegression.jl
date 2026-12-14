@@ -99,13 +99,14 @@ runs pre-commit at the pinned version, and `python3` for the scripts in `tooling
 | `make setup` | Once per clone: the `pre-commit` and `commit-msg` hooks, and `Pkg.instantiate()` |
 | `make check` | Every hook of `.pre-commit-config.yaml` over the whole repo: exactly what `checks.yaml` runs |
 | `make test` | The test suite, Aqua included, as `tests.yaml` runs it; `JULIA="julia +lts"` runs it on the LTS |
-| `make lint-docs`, `make lint-workflows` | markdownlint; actionlint and zizmor |
+| `make lint-docs`, `make check-docs` | markdownlint; broken relative links and anchors in the Markdown docs |
+| `make lint-workflows` | actionlint and zizmor |
 | `make sync-agents`, `make check-agents` | Write, or check, the skill pointers in `.claude/skills/` |
 
 **Hooks.** [`.pre-commit-config.yaml`](.pre-commit-config.yaml) is the single list of checks: the
 commit hook, `make check` and CI all run it. It runs file hygiene, gitleaks on the staged change,
-actionlint and zizmor on the workflows, markdownlint, yamllint, Ruff on `tooling/`, and
-`check-agents`. The `commit-msg` stage rejects tool attribution. `Reproducibility/` and `paper/`
+actionlint and zizmor on the workflows, markdownlint, `check-docs` (relative links and anchors),
+yamllint, Ruff on `tooling/`, and `check-agents`. The `commit-msg` stage rejects tool attribution. `Reproducibility/` and `paper/`
 are excluded ([guardrail 8](.agents/rules/architecture-guardrails.md)).
 
 **CI.** `tests.yaml` runs the test suite on the LTS and the latest Julia on Linux, and the latest
