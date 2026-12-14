@@ -21,12 +21,14 @@ them by number, so a new rule goes at the end.
    the Stata `gsreg` command and its Stata Journal article (Gluzmann and Panigo, 2015).
 3. **Parallel equals serial.** `parallel = n` distributes the models across `Distributed` workers
    and `SharedArrays`; the results never depend on the number of workers or the order they finish
-   in. A change to the engine ([`src/core.jl`](../../src/core.jl)) is tested with and without
-   workers.
+   in. A change to the engine ([`src/core.jl`](../../src/core.jl) today, `src/search/` after the
+   refactor) is tested with and without workers.
 4. **Precision is the user's choice.** `method` names the factorization and the float type
    (`svd`, `qr`, `cho` × `64`, `32`, `16`; default `qr_32`) and the data is converted once to that
    type. Never upcast or downcast against it inside a kernel; a new kernel is a new `method` value,
-   and an existing value keeps its meaning.
+   and an existing value keeps its meaning: `qr_*` computes a QR factorization, `cho_*` a Cholesky
+   factorization of X'X, `svd_*` an SVD. A faster implementation may replace the code, never the
+   algorithm the user chose.
 5. **The public API follows semver.** The public API is: the exported `gsreg`, `export_csv` and
    `to_string`; every keyword argument of `gsreg` and its default; the fields of `GSRegResult`
    users read (`results`, `header`, `bestresult`, `average`, `bestmodelindex`); the equation
@@ -34,7 +36,8 @@ them by number, so a new rule goes at the end.
    files. A new keyword whose default keeps the old behavior is a minor version; changing or
    removing anything listed here is a major version. Protects: every script that calls `gsreg`.
 6. **User errors come from one place.** Validation lives in `validate_parameters`
-   ([`src/utils.jl`](../../src/utils.jl)) and its messages are the constants of
+   ([`src/utils.jl`](../../src/utils.jl) today, `src/interface/validation.jl` after the refactor)
+   and its messages are the constants of
    [`src/strings.jl`](../../src/strings.jl); never `error("…")` with a literal message elsewhere.
 7. **Few runtime dependencies.** A new runtime dependency needs both maintainers' approval in its
    issue; a standard library is preferred. Every dependency has a `[compat]` entry in
@@ -46,3 +49,15 @@ them by number, so a new rule goes at the end.
 9. **The package writes only what it is asked to.** Files are written only at the paths the user
    passes (`resultscsv`, `summary`); nothing else touches the disk, and nothing reaches the
    network.
+10. **One module, one layout.** The package is a single module, without submodules, organized in
+    the folders of [project structure](../context/project-structure.md), which follows section 5
+    of [`REFACTORING_PLAN.md`](../../REFACTORING_PLAN.md). New code goes into its target file;
+    dependencies go one way, in include order (`interface/` last, nothing calls it). A change to
+    the layout itself updates the plan and the project structure in the same PR, with the
+    maintainers' agreement. Protects: a codebase each contributor can find their way in, and
+    `@everywhere using GlobalSearchRegression` staying enough for the workers.
+11. **A PR keeps every result or changes results on purpose, never both.** Moving code,
+    refactoring and speeding it up leave the results matrix unchanged within the tolerances of
+    the plan's correctness gate (section 6), checked by the golden tests; a fix or a feature
+    that changes results is its own PR, under rule 1. No existing code moves before the golden
+    tests exist. Protects: that a reviewer can tell a refactor from a behavior change.

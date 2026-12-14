@@ -1,6 +1,6 @@
 ---
 name: auditors
-description: Audit pull requests, branches without a PR, or areas of master in GlobalSearchRegression.jl through specialised review profiles (results, numerics, parallel and performance, public API, tests, repo hygiene). A refuter tries to knock down every finding, and the output is one table with a verdict per target and proposed issues. Use before merging a PR, after a large refactor, or to audit an area of master. It only reads.
+description: Audit pull requests, branches without a PR, or areas of master in GlobalSearchRegression.jl through specialised review profiles (results, numerics, parallel and performance, public API, architecture, tests, repo hygiene). A refuter tries to knock down every finding, and the output is one table with a verdict per target and proposed issues. Use before merging a PR, after a large refactor, or to audit an area of master. It only reads.
 ---
 
 # Auditors
@@ -28,8 +28,9 @@ Apply each profile whose trigger matches the target; for an area of `master`, al
 |---------|---------|-------------------|
 | `results` | Any change under `src/` | A change in a coefficient, criterion, test statistic, best model or default that the PR does not state ([guardrail 1](../../rules/architecture-guardrails.md)); a statistic that departs from its Stata counterpart without saying so ([guardrail 2](../../rules/architecture-guardrails.md)) |
 | `numerics` | Kernels, factorizations, `method`, data conversion | A literal or buffer in another float type than `method`'s, silent up/downcasting ([guardrail 4](../../rules/architecture-guardrails.md)); explicit inverses; unhandled collinearity; overflow or loss of precision in `_16` |
-| `parallel-performance` | `src/core.jl`, workers, `SharedArrays`, hot loops, any performance claim | Results that could depend on the number or order of workers ([guardrail 3](../../rules/architecture-guardrails.md)); type instability or allocations in the model loop; a speed-up claimed without a before-and-after benchmark |
+| `parallel-performance` | `src/core.jl` or `src/search/`, workers, `SharedArrays`, hot loops, any performance claim | Results that could depend on the number or order of workers ([guardrail 3](../../rules/architecture-guardrails.md)); type instability or allocations in the model loop; a speed-up claimed without a before-and-after benchmark |
 | `api` | Exports, `gsreg` keywords and defaults, `GSRegResult`, equation parsing, CSV output | A break the version does not account for ([guardrail 5](../../rules/architecture-guardrails.md)); an error message outside `strings.jl` ([guardrail 6](../../rules/architecture-guardrails.md)); README or docs that no longer match |
+| `architecture` | New files under `src/`, moved code, `include`s, the module root | New code outside its target folder, a submodule, or a dependency against the include order ([guardrail 10](../../rules/architecture-guardrails.md)); moved code mixed with a behavior change, or moved before the golden tests exist ([guardrail 11](../../rules/architecture-guardrails.md)); the project structure's table not updated after a move |
 | `tests` | Any change | New behavior without a `@test` on its result; expected values without a named source; an engine change tested only serially; a test that writes into `test/` |
 | `hygiene` | `Project.toml`, workflows, `.agents/`, `tooling/`, the archives | A dependency without approval or compat ([guardrail 7](../../rules/architecture-guardrails.md)); an edit in `Reproducibility/` or `paper/` ([guardrail 8](../../rules/architecture-guardrails.md)); an unpinned action or broad `permissions`; secrets; tool attribution; agent pointers edited by hand |
 

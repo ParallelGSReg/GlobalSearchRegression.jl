@@ -16,8 +16,11 @@ estimator and test ([guardrail 2](.agents/rules/architecture-guardrails.md)).
 
 The public entry point is `gsreg` ([`src/interface.jl`](src/interface.jl)), which parses the
 equation and the options and calls the engine in [`src/core.jl`](src/core.jl); the estimators,
-tests and data preparation live in [`src/utils.jl`](src/utils.jl). The layout is in
-[project structure](.agents/context/project-structure.md).
+tests and data preparation live in [`src/utils.jl`](src/utils.jl). That flat layout is moving to
+the folders of the [project structure](.agents/context/project-structure.md) (`data/`,
+`estimators/`, `diagnostics/`, `output/`, `selection/`, `search/`, `interface/`), as section 5 of
+[`REFACTORING_PLAN.md`](REFACTORING_PLAN.md) decides; the project structure says where each
+piece of today's code goes.
 
 Everything in the repo is written in English.
 
@@ -52,9 +55,13 @@ Everything in the repo is written in English.
 
 ## Before you implement
 
-1. Read the issue and the code it touches. Name the piece: equation parsing, validation, data
-   preparation, an estimator kernel, a test statistic, the parallel engine, model averaging or the
-   output (`to_string`, `export_csv`).
+1. Read the issue and the code it touches. Name the piece and its folder in the
+   [target layout](.agents/context/project-structure.md): equation parsing or validation
+   (`interface/`), data preparation (`data/`), an estimator kernel (`estimators/`), a test
+   statistic (`diagnostics/`), the criteria or model averaging (`selection/`), the parallel engine
+   (`search/`) or the output (`output/`). New code goes to that folder
+   ([guardrail 10](.agents/rules/architecture-guardrails.md)); existing code moves only in a
+   refactor PR of its own ([guardrail 11](.agents/rules/architecture-guardrails.md)).
 2. Check it against the [guardrails](.agents/rules/architecture-guardrails.md): does it change a
    result, a default, the public API or the CSV layout?
 3. Check dependency impact. A new runtime dependency needs approval first

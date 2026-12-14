@@ -176,12 +176,8 @@ Actions.
 src/
 ├── GlobalSearchRegression.jl   Module root: using, the include order, exports. Nothing else
 ├── constants.jl                Defaults (*_DEFAULT), AVAILABLE_* lists, the criteria table
-├── types.jl                    SearchConfig, PanelContext, GSRegResult
 ├── strings.jl                  Every user-facing error message
-├── interface/
-│   ├── gsreg.jl                The public gsreg methods (equation form and symbol form)
-│   ├── equation.jl             Equation parsing, wildcards, datanames
-│   └── validation.jl           validate_parameters: every user error, from strings.jl
+├── types.jl                    SearchConfig, PanelContext, GSRegResult
 ├── data/
 │   ├── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 │   ├── samples.jl              In-sample and out-of-sample masks
@@ -194,18 +190,28 @@ src/
 ├── diagnostics/
 │   ├── residual_tests.jl       Jarque-Bera, White, Breusch-Godfrey, xttest3, xtserial
 │   └── specification_tests.jl  ANOVA F, xttest2; later xttest1, Mundlak, Pesaran CD
-├── search/
-│   ├── combinations.jl         Model index ↔ covariate set, with bit operations
-│   ├── kernel.jl               Evaluates one model and writes its row
-│   └── parallel.jl             Work partition across workers (SharedArrays)
+├── output/
+│   ├── layout.jl               The results columns and the header: the CSV contract
+│   ├── summary.jl              to_string and show
+│   └── export.jl               export_csv and the _OBM.csv file
 ├── selection/
 │   ├── criteria.jl             aic, aicc, bic, cp, r2adj, rmse, rmseout, sse; the composite order
 │   └── averaging.jl            Model weights and averages
-└── output/
-    ├── layout.jl               The results columns and the header: the CSV contract
-    ├── summary.jl              to_string and show
-    └── export.jl               export_csv and the _OBM.csv file
+├── search/
+│   ├── combinations.jl         Model index ↔ covariate set, with bit operations
+│   ├── kernel.jl               Evaluates one model and writes its row
+│   └── parallel.jl             Work partition across workers (SharedArrays), best model
+└── interface/
+    ├── equation.jl             Equation parsing, wildcards, datanames
+    ├── validation.jl           validate_parameters, and resolving defaults (criteria, datatype)
+    └── gsreg.jl                The public gsreg methods (equation form and symbol form)
+```
 
+The order is the include order and the direction of the dependencies: a file calls only what
+comes before it. `output/layout.jl` comes early because `selection/` and `search/` write rows
+through its header; `interface/` comes last because it calls everything, and nothing calls it.
+
+```text
 test/
 ├── runtests.jl, aqua.jl
 ├── interface/, data/, estimators/, diagnostics/, search/, selection/, output/
@@ -233,6 +239,7 @@ benchmark/
 | New `output/layout.jl` | The order and names of the results columns are the CSV contract (guardrail 1); today they are spread across `get_result_header` and `get_data_position` |
 | `display/` becomes `output/` | It also writes files, not only displays |
 | `constants.jl` leaves the module root | The root file stays a table of contents |
+| The list is in dependency order, with `output/` before `selection/` and `search/`, and `interface/` last | `selection/` and `search/` write rows through `output/layout.jl`'s header, and `interface/` calls everything; a one-way order keeps the folders from tangling |
 | `panel.jl` sits in `data/`, not in `estimators/` | `ols_fe` and the future random-effects estimator share the transforms, and so do the panel tests |
 | `test/` mirrors `src/`, plus `reference/` | A change to a source file points to its test file; reference values live next to the code that produces them |
 | `benchmark/` gets its own `Project.toml` | Benchmark tools must not become dependencies of the package (guardrail 7) |
