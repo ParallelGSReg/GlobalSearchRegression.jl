@@ -1,0 +1,34 @@
+name: PR text
+
+# GitHub writes the squash commit from the PR title and body, after every local hook ran. This runs
+# the commit-msg attribution check (tooling/check_commit_msg.py) on them, and runs it again whenever
+# the title or the body is edited. Its own workflow, so an edit never cancels the other checks.
+
+on: # yamllint disable-line rule:truthy
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-text-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  attribution:
+    name: no tool attribution in the PR title and body
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The script is stdlib only: the runner's python3 runs it as is.
+      - name: check the title and body
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$RUNNER_TEMP/pr-message.txt"
+          python3 tooling/check_commit_msg.py "$RUNNER_TEMP/pr-message.txt"

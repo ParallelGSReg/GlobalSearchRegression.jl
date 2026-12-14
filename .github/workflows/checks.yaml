@@ -1,0 +1,43 @@
+name: Checks
+
+# Every hook in .pre-commit-config.yaml over the whole repo, the same list the commit hook and
+# `make check` run, plus a gitleaks scan of the whole history. The Julia tests run in tests.yaml.
+
+on: # yamllint disable-line rule:truthy
+  workflow_dispatch:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pre-commit:
+    name: pre-commit (agents, docs, workflows, secrets, hygiene)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks scans the history, not only the tip
+      # uv runs pre-commit at the version the Makefile pins (PRE_COMMIT), with no install step.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # The hook environments (Node.js, Go and the linters built with them) take minutes to install.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - run: make check
+      # The pre-commit gitleaks hook scans only staged changes; CI scans the whole history.
+      # The image is pinned by digest, like the actions are pinned by SHA.
+      - name: gitleaks (full history)
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo"
+          zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git --redact --verbose /repo
