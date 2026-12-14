@@ -4,7 +4,8 @@ description: Where code and docs go in GlobalSearchRegression.jl, and how they a
 
 # Project structure & conventions
 
-A standard Julia package. Add a top-level folder only when an issue says so. The tooling, hooks
+A standard, flat Julia package: one module and five source files, with no submodules. Add a
+top-level folder only when an issue says so. The tooling, hooks
 and workflows are described in the [Tooling](../../AGENTS.md#tooling) section of `AGENTS.md`.
 
 ```text
@@ -24,6 +25,7 @@ src/
 test/
   runtests.jl               The test suite, run by Pkg.test(); includes aqua.jl first
   aqua.jl                   Package hygiene (Aqua.jl)
+  20x100.jl                 A manual timing script (100 rows, 20 covariates); not part of the suite
 docs/
   make.jl, src/             The Documenter site (index.md, api.md renders the docstrings)
 Reproducibility/            FROZEN: the code and data behind the published comparison tables
@@ -34,6 +36,7 @@ tooling/                    The repo's own scripts (Python, stdlib only): sync_a
 .claude/                    Claude Code settings and the generated skill pointers
 .github/                    Workflows, PR and issue templates, CODEOWNERS, Dependabot
 Makefile                    Every command of the repo; `make` lists them
+TODO                        The maintainers' old wish list; new work goes to GitHub Issues
 ```
 
 ## Naming
