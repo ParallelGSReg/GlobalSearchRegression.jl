@@ -5,7 +5,9 @@ description: Where code and docs go in GlobalSearchRegression.jl, and how they a
 # Project structure & conventions
 
 A standard, flat Julia package: one module and five source files, with no submodules. Add a
-top-level folder only when an issue says so. The tooling, hooks
+top-level folder only when an issue says so. The proposed target layout is in section 5 of
+[`REFACTORING_PLAN.md`](../../REFACTORING_PLAN.md); until a change implements it, this file
+describes what is on `master`, and the PR that moves code updates both. The tooling, hooks
 and workflows are described in the [Tooling](../../AGENTS.md#tooling) section of `AGENTS.md`.
 
 ```text
@@ -37,6 +39,7 @@ tooling/                    The repo's own scripts (Python, stdlib only): sync_a
 .github/                    Workflows, PR and issue templates, CODEOWNERS, Dependabot
 Makefile                    Every command of the repo; `make` lists them
 TODO                        The maintainers' old wish list; new work goes to GitHub Issues
+REFACTORING_PLAN.md         The proposed refactoring, performance and Stata-validation plan
 ```
 
 ## Naming

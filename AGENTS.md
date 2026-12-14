@@ -31,6 +31,7 @@ Everything in the repo is written in English.
 | Code style, tests, numerics, performance | [`.agents/rules/coding-standards.md`](.agents/rules/coding-standards.md) |
 | Vocabulary (GUM, criteria, OBM, ols_fe…) | [`.agents/context/domain-glossary.md`](.agents/context/domain-glossary.md) |
 | Where things go and how they are named | [`.agents/context/project-structure.md`](.agents/context/project-structure.md) |
+| Where the code is heading (stages, target layout, correctness gate) | [`REFACTORING_PLAN.md`](REFACTORING_PLAN.md) |
 | The method and its validation | The Stata Journal article on `gsreg` (Gluzmann and Panigo, 2015) and the JuliaCon 2019 paper in [`paper/`](paper/) |
 | How the agent workspace is organized | [`.agents/README.md`](.agents/README.md) |
 
