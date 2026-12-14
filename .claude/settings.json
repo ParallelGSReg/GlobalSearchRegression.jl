@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make check)",
+      "Bash(make check-*)",
+      "Bash(make lint-*)",
+      "Bash(make test)",
+      "Bash(make test *)",
+      "Bash(make sync-agents)",
+      "Bash(make help)",
+      "Bash(python3 tooling/*)",
+      "Bash(uvx pre-commit@* run *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git * --no-verify*)",
+      "Bash(git commit -n*)",
+      "Read(./.env)",
+      "Read(./**/.env)"
+    ]
+  }
+}

@@ -1,0 +1,79 @@
+---
+name: auditors
+description: Audit pull requests, branches without a PR, or areas of master in GlobalSearchRegression.jl through specialised review profiles (results, numerics, parallel and performance, public API, tests, repo hygiene). A refuter tries to knock down every finding, and the output is one table with a verdict per target and proposed issues. Use before merging a PR, after a large refactor, or to audit an area of master. It only reads.
+---
+
+# Auditors
+
+## Objective
+
+Find what a normal review misses, without crying wolf. Each target is read through every profile
+that applies to it; every finding is then handed to a refuter whose only job is to prove it wrong.
+What survives is reported. The audit only reads: it never edits code, comments on PRs or files
+issues; it proposes them.
+
+## Targets
+
+- **A pull request:** `gh pr view <n>` and `gh pr diff <n>`, plus the files around each hunk.
+- **A branch without a PR:** `git diff origin/master...<branch>` and its log.
+- **An area of `master`:** a path or a concern ("the panel tests", `src/core.jl`), read whole.
+
+"Run the auditors on the open PRs" means every open PR (`gh pr list`).
+
+## Profiles
+
+Apply each profile whose trigger matches the target; for an area of `master`, all of them.
+
+| Profile | Trigger | What it looks for |
+|---------|---------|-------------------|
+| `results` | Any change under `src/` | A change in a coefficient, criterion, test statistic, best model or default that the PR does not state ([guardrail 1](../../rules/architecture-guardrails.md)); a statistic that departs from its Stata counterpart without saying so ([guardrail 2](../../rules/architecture-guardrails.md)) |
+| `numerics` | Kernels, factorizations, `method`, data conversion | A literal or buffer in another float type than `method`'s, silent up/downcasting ([guardrail 4](../../rules/architecture-guardrails.md)); explicit inverses; unhandled collinearity; overflow or loss of precision in `_16` |
+| `parallel-performance` | `src/core.jl`, workers, `SharedArrays`, hot loops, any performance claim | Results that could depend on the number or order of workers ([guardrail 3](../../rules/architecture-guardrails.md)); type instability or allocations in the model loop; a speed-up claimed without a before-and-after benchmark |
+| `api` | Exports, `gsreg` keywords and defaults, `GSRegResult`, equation parsing, CSV output | A break the version does not account for ([guardrail 5](../../rules/architecture-guardrails.md)); an error message outside `strings.jl` ([guardrail 6](../../rules/architecture-guardrails.md)); README or docs that no longer match |
+| `tests` | Any change | New behavior without a `@test` on its result; expected values without a named source; an engine change tested only serially; a test that writes into `test/` |
+| `hygiene` | `Project.toml`, workflows, `.agents/`, `tooling/`, the archives | A dependency without approval or compat ([guardrail 7](../../rules/architecture-guardrails.md)); an edit in `Reproducibility/` or `paper/` ([guardrail 8](../../rules/architecture-guardrails.md)); an unpinned action or broad `permissions`; secrets; tool attribution; agent pointers edited by hand |
+
+## How to run
+
+1. List the targets and, for each, the profiles that apply.
+2. Run each (target, profile) pair as an independent review. In Claude Code, run them as parallel
+   subagents, each given the target, its profile row above, the rules files and the
+   [finding format](#finding-format); another agent runs them one after the other. Each review
+   reads the code itself and returns findings, or none.
+3. Hand every finding to a refuter (a separate subagent in Claude Code) with the
+   [refuter rules](#refuter-rules). Keep only the findings it marks `confirmed` or `plausible`.
+4. Merge duplicates across profiles, keeping the strongest evidence.
+5. Write the [output](#output).
+
+## Finding format
+
+Each finding states:
+
+- **Where**: `path:line` on the target's head.
+- **What**: the defect in one sentence.
+- **Scenario**: a concrete input or state and what goes wrong, e.g. "`gsreg(\"y x*\", d;
+  method = \"qr_16\")` with values above 65504 returns `Inf` coefficients without an error".
+- **Rule**: the guardrail, coding standard or Definition of Done item it breaks, if any.
+- **Severity**: `blocker` (wrong results, broken API, security), `major` (a missing test or doc
+  for a change, a performance regression), `minor` (clarity, naming).
+
+## Refuter rules
+
+- Try to prove the finding wrong: read the code paths around it, the callers, the tests, the
+  docs; run the scenario with `julia --project=.` when it is cheap.
+- `refuted`: the scenario cannot happen, or the code already handles it. Say why, with the line.
+- `confirmed`: the scenario was reproduced, or the code path to it is certain.
+- `plausible`: neither proven nor disproven; say what would settle it.
+- A finding without a concrete scenario is `refuted` by default.
+
+## Output
+
+One table per run, printed in the chat:
+
+| Target | Verdict | Findings (blocker / major / minor) | Notes |
+|--------|---------|------------------------------------|-------|
+
+Verdicts: `ready` (no blocker or major), `needs changes`, `blocked` (a blocker). Below the
+table, each surviving finding in the finding format with the refuter's status, then the proposed
+issues, one line each, for findings outside the target's scope. Never file them; the user decides
+and `write-issue` files them.

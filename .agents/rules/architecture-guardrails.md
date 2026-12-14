@@ -1,0 +1,48 @@
+---
+description: Binding constraints for AI agents and humans changing GlobalSearchRegression.jl
+---
+
+# Rules: architecture guardrails
+
+Hard constraints. A change that breaks one needs the maintainers' agreement in its issue first,
+not a workaround. Each rule cites what it protects. Rules are numbered for good: other files cite
+them by number, so a new rule goes at the end.
+
+1. **Results are the contract.** The same data and options give the same models, coefficients,
+   criteria and best model, within the rounding of the precision `method` selects. A change that
+   moves a published number is a behavior change, never a refactor: the PR states it with the
+   values before and after, and a test pins the new values. Protects: what users cite in papers
+   (the `results` matrix of `GSRegResult`, `to_string`, `export_csv`).
+2. **Stata is the reference.** Every estimator, variance-covariance option and test follows its
+   Stata counterpart: OLS (`reg`), fixed effects (`xtreg, fe`), White and Jarque-Bera residual
+   tests, Breusch-Godfrey, the panel Wald test (`xttest3`), Wooldridge (`xtserial`) and the
+   Breusch-Pagan LM test (`xttest2`), as the comments in [`src/utils.jl`](../../src/utils.jl) cite
+   them. A deliberate deviation is written in a comment next to the code and in the docs. Source:
+   the Stata `gsreg` command and its Stata Journal article (Gluzmann and Panigo, 2015).
+3. **Parallel equals serial.** `parallel = n` distributes the models across `Distributed` workers
+   and `SharedArrays`; the results never depend on the number of workers or the order they finish
+   in. A change to the engine ([`src/core.jl`](../../src/core.jl)) is tested with and without
+   workers.
+4. **Precision is the user's choice.** `method` names the factorization and the float type
+   (`svd`, `qr`, `cho` × `64`, `32`, `16`; default `qr_32`) and the data is converted once to that
+   type. Never upcast or downcast against it inside a kernel; a new kernel is a new `method` value,
+   and an existing value keeps its meaning.
+5. **The public API follows semver.** The public API is: the exported `gsreg`, `export_csv` and
+   `to_string`; every keyword argument of `gsreg` and its default; the fields of `GSRegResult`
+   users read (`results`, `header`, `bestresult`, `average`, `bestmodelindex`); the equation
+   syntaxes the README documents (Stata, R, Julia); and the columns of the CSV and `_OBM.csv`
+   files. A new keyword whose default keeps the old behavior is a minor version; changing or
+   removing anything listed here is a major version. Protects: every script that calls `gsreg`.
+6. **User errors come from one place.** Validation lives in `validate_parameters`
+   ([`src/utils.jl`](../../src/utils.jl)) and its messages are the constants of
+   [`src/strings.jl`](../../src/strings.jl); never `error("…")` with a literal message elsewhere.
+7. **Few runtime dependencies.** A new runtime dependency needs both maintainers' approval in its
+   issue; a standard library is preferred. Every dependency has a `[compat]` entry in
+   `Project.toml` (Aqua checks it) and the package commits no `Manifest.toml`.
+8. **The archives are frozen.** [`Reproducibility/`](../../Reproducibility/) holds the code and
+   data behind the published comparison tables, and [`paper/`](../../paper/) the JuliaCon 2019
+   paper. They reproduce published results, so they are never edited or reformatted; new
+   benchmarks go in a `benchmark/` folder.
+9. **The package writes only what it is asked to.** Files are written only at the paths the user
+   passes (`resultscsv`, `summary`); nothing else touches the disk, and nothing reaches the
+   network.
