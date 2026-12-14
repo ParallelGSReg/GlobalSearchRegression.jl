@@ -12,11 +12,12 @@ Create a git branch in a safe, repeatable way, following naming conventions and 
 ## Workflow
 
 1. Confirm branch intent from user input:
-   - Type: `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `hotfix`
-   - Scope/slug: short lowercase words separated with `-`
-2. Build branch name with this default pattern:
-   - `<type>/<slug>`
-   - Example: `fix/7-intercept-only-model`
+   - Type: `feature`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`
+   - Issue number: from the user or the issue being worked on (see `write-issue`)
+   - Slug: short lowercase words separated with `-`
+2. Build branch name with the pattern of [`AGENTS.md`](../../../AGENTS.md#workflow):
+   - `<type>/<issue-number>-<slug>`, or `<type>/<slug>` only for work without an issue
+   - Examples: `fix/15-outsample-off-by-one`, `refactor/22-move-output-folder`
 3. Validate repo state before creating the branch:
    - Run `git status --short --branch`
    - If there are unrelated changes, warn and continue only if user agrees.
@@ -44,7 +45,7 @@ Create a git branch in a safe, repeatable way, following naming conventions and 
 - Avoid spaces, underscores, and special characters.
 - Keep names short but descriptive.
 - Include the issue number first when there is one:
-  - `feature/12-logit-estimator` (issue #12)
+  - `feature/12-random-effects` (issue #12)
 
 ## Safety Rules
 
@@ -61,6 +62,6 @@ git status --short --branch
 git fetch origin master
 git switch master
 git pull --ff-only origin master
-git switch -c <type>/<slug> || git switch <type>/<slug>
+git switch -c <type>/<issue-number>-<slug> || git switch <type>/<issue-number>-<slug>
 git branch --show-current
 ```

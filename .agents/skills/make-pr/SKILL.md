@@ -32,7 +32,13 @@ body ("just the description"), stop after showing it.
    - **Results**: for a change that moves a number (a coefficient, a criterion, a test statistic,
      the best model) or a default, the case, the values before and after, and why; otherwise
      "No change in results". This section is what reviewers read first
-     ([guardrail 1](../../rules/architecture-guardrails.md)).
+     ([guardrail 1](../../rules/architecture-guardrails.md)). By kind of PR:
+     - a refactor or a move: "No change in results", backed by the golden tests passing unchanged
+       ([guardrail 11](../../rules/architecture-guardrails.md));
+     - a performance change: the benchmark from `benchmark/`, the machine, and the numbers before
+       and after; plus the correctness gate of `REFACTORING_PLAN.md`, section 6;
+     - a fix or a feature that moves results: the values before and after, and the Stata command
+       that confirms the new ones ([guardrail 2](../../rules/architecture-guardrails.md)).
    - **Checklist**: the short form of the
      [Definition of Done](../../../AGENTS.md#definition-of-done). Check what was actually run or
      verified; mark the rest n/a, never check an item that was not done.

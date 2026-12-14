@@ -21,8 +21,16 @@ Create a clean commit from current changes, with a precise message and verificat
 3. Build commit message:
    - Conventional Commits: `<type>(<scope>): <short summary>`
    - Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`, `ci`, `build`
-   - Scope: the area touched (`core`, `interface`, `estimators`, `tests`, `output`, `docs`, `ci`,
-     `agents`, `tooling`, `deps`); omit it when the change is repo-wide.
+   - Scope: the folder of the [target layout](../../context/project-structure.md) the change
+     belongs to, even while the code still lives in the old flat files (the project structure's
+     table says where each function goes): `data`, `estimators`, `diagnostics`, `output`,
+     `selection`, `search`, `interface`; or `tests`, `benchmark`, `docs`, `ci`, `agents`,
+     `tooling`, `deps`. Omit it when the change is repo-wide. Examples:
+     `fix(data): hold out exactly outsample observations`,
+     `perf(search): select columns with bit operations`.
+   - A commit that moves or refactors code changes no result; a behavior change is a separate
+     commit, and usually a separate PR
+     ([guardrail 11](../../rules/architecture-guardrails.md)).
    - Reference the issue in the body when there is one: `Refs #7`.
    - Focus on why/value, not only file names.
 4. Stage and commit:
