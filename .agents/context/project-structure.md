@@ -23,8 +23,8 @@ test/                       The test suite (layout below)
 benchmark/                  Benchmarks, with their own Project.toml (created in Stage 0)
 docs/
   make.jl, src/             The Documenter site (index.md mirrors README.md, api.md renders the docstrings)
-Reproducibility/            FROZEN: the code and data behind the published comparison tables
-paper/                      FROZEN: the JuliaCon 2019 proceedings paper
+Reproducibility/            The code and data behind the published comparison tables (frozen, guardrail 8)
+paper/                      The JuliaCon 2019 proceedings paper (frozen, guardrail 8)
 tooling/                    The repo's own scripts (Python, stdlib only): sync_agents.py,
                             check_commit_msg.py
 .agents/                    Agent skills, rules and context (the one authored copy)
