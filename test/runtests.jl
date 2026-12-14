@@ -1,4 +1,5 @@
 using Test, Distributed
+include("aqua.jl")
 addprocs()
 @everywhere using GlobalSearchRegression, DataFrames, Distributions, LinearAlgebra
 n = nworkers()
@@ -205,4 +206,3 @@ println("Panel Test 40 (FIXED EFFECT ESTIMATOR WITH NON-SIGNIFICANT FE,  ANOVA F
 model8=gsreg("y x1 x3", panel_data2; fixedvars = [:x2, :x4], time = :time, panel_id = :id, estimator = "ols_fe", method="cho_32", ttest=true, residualtests = true, paneltests = true, resultscsv="panel_data4.csv")
 println(model8)
 println("Panel Test 41 (FIXED EFFECT ESTIMATOR WITH NON-SIGNIFICANT FE AND ALL TESTS) passed")
-
