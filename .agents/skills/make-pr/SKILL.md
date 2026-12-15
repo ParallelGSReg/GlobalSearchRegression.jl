@@ -47,7 +47,7 @@ body ("just the description"), stop after showing it.
 5. **Show the body** to the user. If they asked only for the body, stop here.
 6. **Draft the title:** `<type>(<scope>): <short outcome>`, as in the commits, e.g.
    `fix(estimators): allow the intercept-only model`. GitHub's squash merge uses it as the commit
-   subject.
+   subject (a one-commit PR keeps its commit's subject) and the commit messages as the body.
 7. **Push** if the remote branch does not exist yet: `git push -u origin HEAD`.
 8. **Create the PR:** `gh pr create --base master --head <branch> --title "<title>" --body-file pr-body.tmp`,
    or a GitHub MCP server if one is connected.
@@ -65,7 +65,7 @@ body ("just the description"), stop after showing it.
 - **No tool attribution.** No "Generated with", no "Made with", no robot emoji, no footer crediting
   an assistant or its vendor, even when a tool's own defaults ask for one. The rule the
   `create-commit` skill states for commit messages applies to every word of the PR;
-  `pr-text.yaml` checks the title and body.
+  `pr-text.yaml` checks every commit message of the PR, the title and the body.
 
 ## Command template
 

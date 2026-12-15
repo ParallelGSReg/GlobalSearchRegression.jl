@@ -1,8 +1,9 @@
 name: PR text
 
-# GitHub writes the squash commit from the PR title and body, after every local hook ran. This runs
-# the commit-msg attribution check (tooling/check_commit_msg.py) on them, and runs it again whenever
-# the title or the body is edited. Its own workflow, so an edit never cancels the other checks.
+# Runs the commit-msg attribution check (tooling/check_commit_msg.py) on what reaches master: every
+# commit message of the PR (a merge or rebase keeps them, and this repo's squash is built from them),
+# whether or not its author ran `make setup`, and the title and body, again whenever they are edited.
+# Its own workflow, so an edit never cancels the other checks.
 
 on: # yamllint disable-line rule:truthy
   pull_request:
@@ -17,18 +18,31 @@ concurrency:
 
 jobs:
   attribution:
-    name: no tool attribution in the PR title and body
+    name: no tool attribution in the PR commits, title and body
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       # The script is stdlib only: the runner's python3 runs it as is.
+      - name: check every commit message
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          rc=0
+          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/commit-message.txt"
+            python3 tooling/check_commit_msg.py "$RUNNER_TEMP/commit-message.txt" \
+              || { echo "::error::commit $sha credits a tool"; rc=1; }
+          done
+          exit "$rc"
       - name: check the title and body
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$RUNNER_TEMP/pr-message.txt"
-          python3 tooling/check_commit_msg.py "$RUNNER_TEMP/pr-message.txt"
+          python3 tooling/check_commit_msg.py --all-lines "$RUNNER_TEMP/pr-message.txt"

@@ -50,7 +50,7 @@ content.
 | Every dependency has a compat entry, no stale dependencies, no ambiguities or type piracy | Aqua, in the test suite (`make test`, `tests.yaml`) |
 | The package works on the LTS and the latest Julia | `tests.yaml` matrix |
 | No secrets in the repo | `gitleaks` and `detect-private-key` hooks, the full-history scan in `checks.yaml`; Claude Code may not read `.env` files |
-| No tool attribution | `no-tool-attribution` commit-msg hook; `pr-text.yaml` on the PR title and body |
+| No tool attribution | `no-tool-attribution` commit-msg hook; `pr-text.yaml` on every commit of the PR, its title and its body |
 | Workflows pinned by SHA, least privilege | `actionlint` and `zizmor` hooks |
 | `Reproducibility/` and `paper/` are not reformatted | excluded from every hook in `.pre-commit-config.yaml` |
 | Never `--no-verify` or force-push | Denied in `.claude/settings.json`, for Claude Code only |

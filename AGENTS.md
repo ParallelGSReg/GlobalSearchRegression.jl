@@ -106,14 +106,15 @@ runs pre-commit at the pinned version, and `python3` for the scripts in `tooling
 **Hooks.** [`.pre-commit-config.yaml`](.pre-commit-config.yaml) is the single list of checks: the
 commit hook, `make check` and CI all run it. It runs file hygiene, gitleaks on the staged change,
 actionlint and zizmor on the workflows, markdownlint, `check-docs` (relative links and anchors),
-yamllint, Ruff on `tooling/`, and `check-agents`. The `commit-msg` stage rejects tool attribution. `Reproducibility/` and `paper/`
-are excluded ([guardrail 8](.agents/rules/architecture-guardrails.md)).
+yamllint, Ruff on `tooling/`, and `check-agents`. The `commit-msg` stage rejects tool attribution.
+`Reproducibility/` and `paper/` are excluded
+([guardrail 8](.agents/rules/architecture-guardrails.md)).
 
 **CI.** `tests.yaml` runs the test suite on the LTS and the latest Julia on Linux, and the latest
-on macOS (Apple Silicon). `checks.yaml` runs `make check` and a gitleaks scan of the whole
-history. `pr-text.yaml` runs the attribution check on the PR title and body. `tagbot.yaml` tags a
-release after the registry merges it, and `compat-helper.yaml` proposes compat bumps for the Julia
-dependencies; Dependabot proposes updates to the actions and the hooks.
+on macOS (Apple Silicon). `checks.yaml` runs `make check` and a gitleaks scan of the whole history.
+`pr-text.yaml` runs the attribution check on every commit message of the PR, its title and its
+body. `tagbot.yaml` tags a release after the registry merges it, and `compat-helper.yaml` proposes
+compat bumps for the Julia dependencies; Dependabot proposes updates to the actions and the hooks.
 
 **Versions.** Pinned, adopted after a 14-day cooldown: actions by commit SHA in the workflows,
 hook revs in `.pre-commit-config.yaml`, pre-commit itself in the `Makefile`. Julia dependencies
