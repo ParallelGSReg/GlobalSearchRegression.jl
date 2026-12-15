@@ -1,10 +1,10 @@
 # GlobalSearchRegression.jl: refactoring, performance and Stata-validation plan
 
-**Status:** proposal, open for discussion. Nothing in it is implemented on `master`.
+**Status:** proposal, open for discussion. Nothing in it is implemented on `main`.
 
 **Origin:** Demian Panigo's plan of 2026-09-29 (commit `9231d91`, branch
 `bench-apple-silicon-fp16`, which also holds his benchmark scripts and a pure-Julia Cholesky
-kernel). This version was checked against `master` on 2026-12-14: it reorders the stages, fixes
+kernel). This version was checked against `main` on 2026-12-14: it reorders the stages, fixes
 the claims that did not hold against the code, and revises the target structure.
 [Section 10](#10-changes-from-the-original-plan) lists every change.
 
@@ -47,7 +47,7 @@ plan.
 
 ## 3. Where we start
 
-Facts from `master` that shape the plan:
+Facts from `main` that shape the plan:
 
 | Fact | Where | Consequence |
 |------|-------|-------------|
@@ -69,12 +69,12 @@ Stage 4 can overlap Stage 2.
 
 1. **Golden results.** Generate a set of datasets with fixed seeds (cross-section, time series,
    balanced and unbalanced panels, with and without missing values) and store them in
-   `test/reference/data/`. Run `master` over a matrix of configurations (each `estimator` and
+   `test/reference/data/`. Run `main` over a matrix of configurations (each `estimator` and
    `method`, with and without `ttest`, `vce`, `outsample`, `residualtests`, `paneltests`,
    `fixedvars`, `modelavg`) and store each `results` matrix and `average` in
    `test/reference/golden/`. The tests compare the full matrices with the tolerances of
    [section 6](#6-the-correctness-gate).
-2. **Stata reference values** for what `master` already implements. Each value comes with the
+2. **Stata reference values** for what `main` already implements. Each value comes with the
    `.do` file that produced it, in `test/reference/stata/`, and is stored as TOML (a standard
    library, so no new test dependency):
    - `regress`, `regress, vce(robust)`, `xtreg, fe`, `xtreg, fe vce(cluster id)`;
@@ -218,7 +218,7 @@ test/
 │                               One test file per source file, in the same folders
 └── reference/
     ├── data/                   Generated datasets (fixed seeds) and the script that makes them
-    ├── golden/                 Results of master per configuration (Stage 0)
+    ├── golden/                 Results of main per configuration (Stage 0)
     └── stata/                  Stata values as TOML, with the .do files that produced them
 
 benchmark/
@@ -316,7 +316,7 @@ reproduce Float64 results exactly, and a difference there is investigated, not t
 ## 8. Findings on the current kernel branch
 
 The branch `bench-apple-silicon-fp16` changes `ols` in `src/utils.jl`. Before any of it moves to
-`master`:
+`main`:
 
 - **`qr_*` now runs Cholesky.** The new kernel sends both `met == 'q'` and `met == 'c'` to a
   Cholesky factorization of X'X, and only falls back to `qr` when Cholesky fails. That changes
@@ -324,7 +324,7 @@ The branch `bench-apple-silicon-fp16` changes `ols` in `src/utils.jl`. Before an
   matters most in Float32 and Float16, the precisions this work targets.
 - **The ~980× figure for `qr_32` has no measured baseline.** The log compares 6.69 s against
   "~6,560 s projected". A projection is not a baseline, and the speed-up mostly reflects that
-  `qr_32` now runs Cholesky. It must be re-measured against `master`, and against a pure-Julia
+  `qr_32` now runs Cholesky. It must be re-measured against `main`, and against a pure-Julia
   QR for a fair comparison.
 - **The 2.91× for `cho_32` (18.74 s to 6.44 s, 500 × 21, 8 workers) is the solid result.** It
   comes from the pure-Julia kernel on small matrices, which is a sound idea. It needs the protocol of
@@ -367,7 +367,7 @@ The branch `bench-apple-silicon-fp16` changes `ols` in `src/utils.jl`. Before an
 - **Removed:** the copy of the kernel code (it lives on the branch), the links to local paths on
   a personal machine, and the per-machine notes; the hardware table is condensed into
   section 7.
-- **Facts corrected against `master`:** the largest signatures take 28 and 29 positional
+- **Facts corrected against `main`:** the largest signatures take 28 and 29 positional
   arguments, not 34; the test suite
   had 2 `@test`; the estimators are `ols` and `ols_fe` (`fe` and `re` do not exist yet); the
   panel tests are stored as `anovaftest` (the F statistic) and `bplmtest` (a p-value).

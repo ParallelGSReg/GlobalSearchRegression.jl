@@ -1,6 +1,6 @@
 ---
 name: create-branch
-description: Create and validate git branches safely with consistent naming, master synchronization, and optional upstream setup. Use when the user asks to create a branch, start a feature/fix/chore branch, or prepare a branch before commits or PRs.
+description: Create and validate git branches safely with consistent naming, main synchronization, and optional upstream setup. Use when the user asks to create a branch, start a feature/fix/chore branch, or prepare a branch before commits or PRs.
 ---
 
 # Create Branch
@@ -21,10 +21,10 @@ Create a git branch in a safe, repeatable way, following naming conventions and 
 3. Validate repo state before creating the branch:
    - Run `git status --short --branch`
    - If there are unrelated changes, warn and continue only if user agrees.
-4. Sync `master` before branching:
-   - `git fetch origin master`
-   - `git switch master`
-   - `git pull --ff-only origin master`
+4. Sync `main` before branching:
+   - `git fetch origin main`
+   - `git switch main`
+   - `git pull --ff-only origin main`
 5. Create the branch:
    - `git switch -c <branch-name>`
    - If branch already exists locally, use `git switch <branch-name>`.
@@ -35,7 +35,7 @@ Create a git branch in a safe, repeatable way, following naming conventions and 
 8. Report outcome:
    - Branch created/switched
    - Current branch name
-   - Whether `master` was synchronized successfully
+   - Whether `main` was synchronized successfully
    - Whether upstream was configured
 
 ## Naming Rules
@@ -52,16 +52,16 @@ Create a git branch in a safe, repeatable way, following naming conventions and 
 - Never delete or overwrite branches unless explicitly requested.
 - Never use force push unless explicitly requested.
 - Never change global git config.
-- Use fast-forward only when updating `master`; if it fails, stop and report next action.
+- Use fast-forward only when updating `main`; if it fails, stop and report next action.
 - If branch creation fails, show exact error and propose next command.
 
 ## Command Template
 
 ```bash
 git status --short --branch
-git fetch origin master
-git switch master
-git pull --ff-only origin master
+git fetch origin main
+git switch main
+git pull --ff-only origin main
 git switch -c <type>/<issue-number>-<slug> || git switch <type>/<issue-number>-<slug>
 git branch --show-current
 ```

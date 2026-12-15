@@ -42,7 +42,7 @@ session starts better. One retro is one iteration of the loop, recorded in
 3. **Propose** the changes as a short list: signal → asset → exact edit. Ask the user which
    to apply. Apply directly only what the user already asked for in this session.
 
-4. **Apply** the approved edits on a branch (`create-branch`, type `chore`), never on `master`.
+4. **Apply** the approved edits on a branch (`create-branch`, type `chore`), never on `main`.
    Edit only canonical files under `.agents/`, then run `make sync-agents` so the skill pointers
    stay in sync, and `make check` before committing.
 

@@ -6,7 +6,7 @@ name: Checks
 on: # yamllint disable-line rule:truthy
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
 
 permissions:

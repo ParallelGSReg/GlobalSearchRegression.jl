@@ -25,7 +25,7 @@ and stop.
 1. Read the diff, and list each statistic it can move.
 2. For each one, walk the checklist. Each item is a pass with its evidence (the test, the command and
    its output) or a fail with what is missing.
-3. Run the case on `master` and on the branch, and write both numbers.
+3. Run the case on `main` and on the branch, and write both numbers.
 4. Report. One failed item blocks.
 
 ## Checklist
@@ -35,7 +35,7 @@ and stop.
 2. **The formula is the source's.** Read it in the Stata manual ("Methods and formulas") or in the
    `.ado`, and compare the degrees of freedom, the small-sample adjustment, the constant of the
    likelihood and what counts as a parameter.
-3. **The test fails on `master`.** Run it there. A test that passes before the change proves nothing about
+3. **The test fails on `main`.** Run it there. A test that passes before the change proves nothing about
    it.
 4. **Every path to the number is covered**: OLS and fixed effects, with and without intercept, each `vce`
    that applies, with `outsample`, serial and parallel ([guardrail 3](../../rules/architecture-guardrails.md)).
@@ -57,7 +57,7 @@ and stop.
 ```text
 Results review: <branch or PR>
 Statistic: standard errors with ols_fe
-  master 0.0175973 -> branch 0.0179505; Stata: xtreg invest value capital, fe -> .0179505
+  main 0.0175973 -> branch 0.0179505; Stata: xtreg invest value capital, fe -> .0179505
   1. Reference named ......... PASS  test/estimators/vce.jl
   2. Formula ................. PASS  nobs - ncoef - (groups - 1), xtreg manual
   7. Degenerate data ......... FAIL  no case with a panel of one row

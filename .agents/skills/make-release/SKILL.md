@@ -13,12 +13,12 @@ every step that reaches outside the repo waits for the user's explicit go-ahead.
 ## Workflow
 
 1. **Check the starting point:**
-   - `git fetch origin && git switch master && git pull --ff-only origin master`
-   - The last Tests and Checks runs on `master` passed: `gh run list --branch master --limit 5`.
+   - `git fetch origin && git switch main && git pull --ff-only origin main`
+   - The last Tests and Checks runs on `main` passed: `gh run list --branch main --limit 5`.
    - The last released version: `git tag --sort=-v:refname | head -1`, and the registry's own
      list, `https://github.com/JuliaRegistries/General/blob/master/G/GlobalSearchRegression/Versions.toml`.
-2. **List what changed** since that tag: `git log --oneline <last-tag>..origin/master` and the
-   merged PRs (`gh pr list --state merged --base master --search "merged:>YYYY-MM-DD"`).
+2. **List what changed** since that tag: `git log --oneline <last-tag>..origin/main` and the
+   merged PRs (`gh pr list --state merged --base main --search "merged:>YYYY-MM-DD"`).
 3. **Pick the version** by [guardrail 5](../../rules/architecture-guardrails.md):
    - **patch**: fixes and internal changes that leave every result and the public API as they
      were;
@@ -57,7 +57,7 @@ every step that reaches outside the repo waits for the user's explicit go-ahead.
 ## Safety Rules
 
 - Never register without the user confirming the version and the notes in this session.
-- Never register a commit that is not on `master` or whose checks are red.
+- Never register a commit that is not on `main` or whose checks are red.
 - Never delete or move a tag; never force-push.
 - Never edit `Reproducibility/` or `paper/` as part of a release.
 - No tool attribution in the release PR, the notes or the comment (see `create-commit`).

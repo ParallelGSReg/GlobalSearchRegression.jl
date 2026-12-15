@@ -87,7 +87,7 @@ different folder.
 
 ## Where today's code goes
 
-Until Stage 1 moves it, the code lives in the six files of `master`; `strings.jl` keeps its name
+Until Stage 1 moves it, the code lives in the six files of `main`; `strings.jl` keeps its name
 and place. This table says where each piece belongs, so a change knows its future home and a move
 knows its target.
 
@@ -135,7 +135,7 @@ test/
 ├── <folder>/<file>.jl          One test file per source file, in the same folders as src/
 └── reference/
     ├── data/                   Generated datasets (fixed seeds) and the script that makes them
-    ├── golden/                 Results of master per configuration (Stage 0)
+    ├── golden/                 Results of main per configuration (Stage 0)
     └── stata/                  Stata values as TOML, with the .do files that produced them
 
 benchmark/
@@ -175,10 +175,10 @@ tooling/
 
 ## Branches, commits and versions
 
-- The default branch is `master`. Branches are `<type>/<issue-number>-<slug>`, with the types of
+- The default branch is `main`. Branches are `<type>/<issue-number>-<slug>`, with the types of
   the `create-branch` skill.
 - Commits are Conventional Commits (`create-commit` skill). The squash merge takes the PR title
-  as its subject and the commit messages as its body, so every commit message reaches `master`.
+  as its subject and the commit messages as its body, so every commit message reaches `main`.
 - The version lives in `Project.toml`; `make-release` bumps it, registers it and keeps
   `CITATION.cff` in step.
 

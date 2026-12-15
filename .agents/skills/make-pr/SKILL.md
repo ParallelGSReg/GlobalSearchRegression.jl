@@ -1,6 +1,6 @@
 ---
 name: make-pr
-description: Write the pull request body by filling the repo PR template from the diff and the issue, show it, then push and open the PR against master with a consistent title and a verified branch state. Use when the user asks to open a PR from the current branch, or only to draft its description.
+description: Write the pull request body by filling the repo PR template from the diff and the issue, show it, then push and open the PR against main with a consistent title and a verified branch state. Use when the user asks to open a PR from the current branch, or only to draft its description.
 ---
 
 # Make Pull Request
@@ -15,10 +15,10 @@ body ("just the description"), stop after showing it.
 
 1. **Validate the repository state:**
    - `git status --short --branch`
-   - Confirm the current branch is not `master`.
+   - Confirm the current branch is not `main`.
 2. **Understand the scope of the change:**
-   - `git log --oneline origin/master...HEAD`
-   - `git diff --stat origin/master...HEAD`
+   - `git log --oneline origin/main...HEAD`
+   - `git diff --stat origin/main...HEAD`
    - Read the actual diff for anything non-obvious.
 3. **Find the issue**: the number is in the branch name (`fix/7-intercept-only-model` is #7),
    otherwise in the commits or the conversation; ask if none says. Read it with
@@ -53,13 +53,13 @@ body ("just the description"), stop after showing it.
    `fix(estimators): allow the intercept-only model`. GitHub's squash merge uses it as the commit
    subject (a one-commit PR keeps its commit's subject) and the commit messages as the body.
 7. **Push** if the remote branch does not exist yet: `git push -u origin HEAD`.
-8. **Create the PR:** `gh pr create --base master --head <branch> --title "<title>" --body-file pr-body.tmp`,
+8. **Create the PR:** `gh pr create --base main --head <branch> --title "<title>" --body-file pr-body.tmp`,
    or a GitHub MCP server if one is connected.
 9. **Report:** the PR URL, the base and head branches and the final title.
 
 ## Rules
 
-- Never open a PR from `master`.
+- Never open a PR from `main`.
 - Never force-push unless explicitly requested. Do not change git config.
 - If `gh` (or a GitHub MCP server) is not authenticated, stop and ask the user to authenticate.
 - Explain impact first; keep bullets concrete and reviewable. Avoid generic text like "misc fixes"
@@ -75,10 +75,10 @@ body ("just the description"), stop after showing it.
 
 ```bash
 git status --short --branch
-git log --oneline origin/master...HEAD
-git diff --stat origin/master...HEAD
+git log --oneline origin/main...HEAD
+git diff --stat origin/main...HEAD
 gh issue view <n>
 # fill .github/PULL_REQUEST_TEMPLATE.md into pr-body.tmp and show it
 git push -u origin HEAD
-gh pr create --base master --head <branch> --title "<title>" --body-file pr-body.tmp
+gh pr create --base main --head <branch> --title "<title>" --body-file pr-body.tmp
 ```

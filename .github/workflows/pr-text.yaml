@@ -1,6 +1,6 @@
 name: PR text
 
-# Runs the commit-msg attribution check (tooling/check_commit_msg.py) on what reaches master: every
+# Runs the commit-msg attribution check (tooling/check_commit_msg.py) on what reaches main: every
 # commit message of the PR (a merge or rebase keeps them, and this repo's squash is built from them),
 # whether or not its author ran `make setup`, and the title and body, again whenever they are edited.
 # Its own workflow, so an edit never cancels the other checks.

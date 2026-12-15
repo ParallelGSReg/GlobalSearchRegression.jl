@@ -175,11 +175,11 @@ says how to add one.
 | Skill | Use it to |
 |-------|-----------|
 | `write-issue` | File or update a GitHub issue (task or bug) from the repo's templates |
-| `create-branch` | Branch from an up-to-date `master` with the naming convention |
+| `create-branch` | Branch from an up-to-date `main` with the naming convention |
 | `create-commit` | Commit a scoped change with a Conventional Commit message |
-| `make-pr` | Fill the PR template, show the body, push and open the PR against `master` |
+| `make-pr` | Fill the PR template, show the body, push and open the PR against `main` |
 | `review-pr` | Triage review comments and failing checks, fix, and report back with evidence |
-| `auditors` | Audit PRs, branches, areas of `master` or the open issues through 22 review profiles, with a refuter for every finding |
+| `auditors` | Audit a PR, a branch or `main`, and follow up on it: each later round checks what was pending and what changed |
 | `make-release` | Bump the version, register it with the General registry and check the tag and release |
 | `results-review` | Check a change in a number against its Stata reference, with a checklist that does not accept coverage as proof |
 | `delivery-check` | Trace an issue, PR or release back to what was asked, before closing or shipping it |
@@ -187,8 +187,8 @@ says how to add one.
 
 ## Boundaries
 
-- Never push to `master` directly, force-push, or rewrite shared history unless the user asks
-  for that specific action. `master` has no branch protection, so this rule is the guard.
+- Never push to `main` directly, force-push, or rewrite shared history unless the user asks
+  for that specific action. `main` has no branch protection, so this rule is the guard.
 - Never register a release (`@JuliaRegistrator register`) without the user asking for it: a
   registered version cannot be withdrawn.
 - Never edit `Reproducibility/` or `paper/` ([guardrail 8](.agents/rules/architecture-guardrails.md)).

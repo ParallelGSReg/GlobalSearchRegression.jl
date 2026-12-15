@@ -9,7 +9,7 @@ it with its capital letter.
 
 CI runs the same check on every pull request (pr-text.yaml): on each commit message of the PR,
 which is what a merge, a rebase or this repo's squash (built from the commit messages) puts on
-master, and on the title and body, again whenever they are edited.
+main, and on the title and body, again whenever they are edited.
 
 Usage (wired by pre-commit at the commit-msg stage, and by pr-text.yaml on pull requests):
     python3 tooling/check_commit_msg.py <commit-message-file>
