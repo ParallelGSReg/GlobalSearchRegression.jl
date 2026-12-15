@@ -80,12 +80,14 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, 
 
         if panel_id === nothing
             # Standard White heteroskedasticity test
-            ŷ = expvars_data * b
-            regmatw = hcat((ŷ .^ 2), ŷ, ones(size(ŷ, 1)))
-            residw= ols_small(er2, regmatw, met)
+            # e² on the fitted values and their squares, centered and scaled so that both can be told apart
+            ŷ = Float64.(expvars_data) * Float64.(b)
+            spread = std(ŷ)
+            z = spread > 1e-12 * abs(mean(ŷ)) ? (ŷ .- mean(ŷ)) ./ spread : zero(ŷ)
+            residw, rankw = ols_small(er2, [z .^ 2 z ones(nobs)])
             rsqw = 1 - dot(residw, residw) / sum(abs2, er2 .- mean(er2)) # the regression has a constant: centered R^2
-            statisticw = nobs * rsqw
-            wtest = ccdf(Chisq(2), statisticw)
+            # with two fitted values, as with a single dummy, the square adds nothing: one degree of freedom
+            wtest = rankw > 1 ? ccdf(Chisq(rankw - 1), nobs * rsqw) : NaN
             if time !== nothing
                 # Breusch-Godfrey serial correlation test
                 lag = 1
@@ -94,42 +96,29 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, 
                     elag[i+1:end, i] = er[1:end-i]
                 end
                 regmatbg = [expvars_data[lag+1:end, :] elag[lag+1:end, :]]
-                residbg = ols_small(er[lag+1:end], regmatbg, met)
+                residbg, _ = ols_small(er[lag+1:end], regmatbg)
                 rsqbg = 1 - dot(residbg, residbg) / dot(er[lag+1:end], er[lag+1:end]) # uncentered R^2
                 statisticbg = (nobs - lag) * rsqbg
                 bgtest = ccdf(Chisq(lag), statisticbg)
             end
         else
             # Panel heteroskedasticity test (Wald statistic - based on Stata xttest3 package)
-            T=eltype(er)
-            si = zeros(nobs)            # ML variance for each observation
-            incremental_count = zeros(Int, id_count)
-            iota = zeros(Int, nobs)  # Count of observations per unit for each observation
-            v = Vector{Union{T, Missing}}(undef, nobs)  # Variance for each observation
-            wald = Vector{Union{T, Missing}}(undef, id_count)
-            sums_er2data = [(panel_id_column[i], er2[i]) for i in 1:nobs]
-            counts_panel_id_data = [(panel_id_column[i], 1) for i in 1:nobs]
-            e2_sum = reduce(aggregate_sums_counts, sums_er2data, init=zeros(T, id_count))
-            count = reduce(aggregate_sums_counts, counts_panel_id_data, init=zeros(Int, id_count))
-            si .= e2_sum[panel_id_column] ./ count[panel_id_column]
-            esig = (er2 .- si) .^ 2
-            esigTuple = [(panel_id_column[i], esig[i]) for i in 1:nobs]
-            sum_esig = reduce(aggregate_sums_counts, esigTuple, init=zeros(T, id_count))
-            @inbounds @simd for i in 1:nobs
-                id = panel_id_column[i]
-                incremental_count[id] += 1
-                v[i] = sum_esig[id] / incremental_count[id]
-                iota[i] = incremental_count[id]
-                if iota[i] > 1 && iota[i] == incremental_count[id]
-                    v[i] /= (iota[i] - 1)
-                end
+            counts = zeros(Int, id_count)
+            variances = zeros(id_count)     # ML variance of each panel
+            spreads = zeros(id_count)       # and the variance of that estimate
+            for i in 1:nobs
+                counts[panel_id_column[i]] += 1
+                variances[panel_id_column[i]] += er2[i]
             end
-            panel_id_indices = [(panel_id_column[i], i) for i in 1:nobs]
-            v_reduced = reduce((acc, x) -> extract_last_observation(acc, x, v), panel_id_indices; init=zeros(T, id_count))
-            si_reduced = reduce((acc, x) -> extract_last_observation(acc, x, si), panel_id_indices; init=zeros(T, id_count))
-            siS = (si_reduced .- var_er * (nobs - 1) / nobs) .^ 2
-            wald .= siS ./ v_reduced
-            waldval = sum((wald))
+            variances ./= counts
+            for i in 1:nobs
+                spreads[panel_id_column[i]] += (er2[i] - variances[panel_id_column[i]])^2
+            end
+            spreads ./= counts .* (counts .- 1)
+            pooled_variance = var_er * (nobs - 1) / nobs
+            # the squared residuals of a panel with one or two observations do not vary: xttest3 skips it
+            tested = [id for id in 1:id_count if counts[id] > 2 && spreads[id] > 1e-12 * pooled_variance^2]
+            waldval = sum(id -> (variances[id] - pooled_variance)^2 / spreads[id], tested; init = 0.0)
             panelwtest = ccdf(Chisq(id_count), waldval)
 
             # Panel serial correlation test. Wooldridge test using datadiff matrix with first differences of original data (based on Stata xtserial package)
@@ -138,7 +127,7 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, 
             else
                 colsdiff = cols
             end
-            wooer = ols_small(datadiff[:, 1], datadiff[:, colsdiff], met)
+            wooer, _ = ols_small(datadiff[:, 1], datadiff[:, colsdiff])
             lagwooer = reshape(wooer[findall(has_lag) .- 1], :, 1)
             wooer = wooer[has_lag]
             clusters = panel_id_columndiff[has_lag]
@@ -155,13 +144,13 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, 
     return jbtest, wtest, panelwtest, bgtest, wootest
 end
 
-function GSPR_panel_tests(paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept, in_sample_mask, met, unique_times, unique_ids, er, time_column, panel_id_column)
+function GSPR_panel_tests(paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept, in_sample_mask, unique_times, unique_ids, er, time_column, panel_id_column)
     anovastatistic, bplm = nothing, nothing
     if paneltests !== nothing && paneltests
         # F test that all u_i=0 (xtreg, fe): the fixed-effects model against the same model without
         # them, pooled OLS with a single constant, which is the last column of data_pooled.
         cols_pooled = intercept ? cols : [cols; size(data_pooled, 2)]
-        er_pooled = ols_small(data_pooled[in_sample_mask, 1], data_pooled[in_sample_mask, cols_pooled], met)
+        er_pooled, _ = ols_small(data_pooled[in_sample_mask, 1], data_pooled[in_sample_mask, cols_pooled])
         anovastatistic = ((sum(abs2, er_pooled) - sse) / (id_count - 1)) / (sse / df_e)
 
         # Compute Breusch-Pagan Lagrange Multiplier (LM) test for cross-sectional independence (based on Stata xttest2 package)
@@ -461,23 +450,18 @@ Function ols for ordinary least squares regression.
     end
 end
 
-@inline function ols_small(y, x, met)
-    @inbounds @views begin
-        # Ensure `x` is a 2D matrix
-        #if length(size(x)) == 1
-        #    x = reshape(x, :, 1)  # Reshape to a column vector (matrix with one column)
-        #end
-        if met == 'q'
-            er = y - x * (qr(x) \ y)
-        elseif met == 'c'
-            chol = cholesky(x' * x)
-            er = y - x * (chol \ (x' * y))
-        else
-            fact = svd(x)
-            er = y - x * (fact.V * (Diagonal(1.0 ./ fact.S) * (fact.U' * y)))
-        end
-        return er
-    end
+"""
+Residuals of an auxiliary regression and the rank of its regressors. Covariates that depend linearly
+on the others, as a difference that is always zero, are left out, as Stata does.
+"""
+function ols_small(y, x)
+    X = Float64.(x)
+    scales = [norm(column) for column in eachcol(X)]
+    factorization = qr!(X ./ ifelse.(scales .> 0, scales, 1.0)', ColumnNorm())
+    rank = count(>(1e-8), abs.(diag(factorization.R)))
+    projection = factorization.Q' * Float64.(y)
+    projection[1:rank] .= 0
+    return factorization.Q * projection, rank
 end
 
 
@@ -994,19 +978,4 @@ function select_datatype(method::String)::DataType
     else
         error(METHOD_INVALID)
     end
-end
-
-"""
-Reduce functions for panel data heteroskedasticity tests
-"""
-function aggregate_sums_counts(acc, x)
-    id, value = x
-    acc[id] += value
-    return acc
-end
-
-function extract_last_observation(acc, x, vec)
-    id, idx = x
-    acc[id] = vec[idx]
-    return acc
 end

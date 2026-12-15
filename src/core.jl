@@ -137,7 +137,7 @@ end
 
     anovastatistic, bplm            =   @inline GSPR_panel_tests(
                                         paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept,
-                                        in_sample_mask, met, unique_times, unique_ids, er, time_column, panel_id_column
+                                        in_sample_mask, unique_times, unique_ids, er, time_column, panel_id_column
                                         )
 
 
@@ -202,7 +202,7 @@ end
 
     anovastatistic, bplm            =   @inline GSPR_panel_tests(
                                         paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept,
-                                        in_sample_mask, met, unique_times, unique_ids, er, time_column, panel_id_column
+                                        in_sample_mask, unique_times, unique_ids, er, time_column, panel_id_column
                                         )
 
 
