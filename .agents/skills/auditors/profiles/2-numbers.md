@@ -23,11 +23,18 @@
 Compute the value by hand, or with a few lines of Julia from the textbook formula, and compare it with
 what `gsreg` returns. Reading alone has missed wrong formulas here for years.
 
+For each hypothesis test, simulate data under its null with a fixed seed, balanced and unbalanced: about 5%
+of the samples reject at 5%. A formula that looks right and rejects 40% is wrong.
+
 ## Found here before
 
 - **Degrees of freedom that forget the fixed effects.** The standard errors of `ols_fe` were too small.
 - **A criterion with half its likelihood.** `bic` ran, ranked, and could choose a model that is too small.
 - **An R² without its centre.** The White test rejected homoskedasticity too often.
+- **A panel test that did not cluster.** The Wooldridge test used plain standard errors, where `xtserial`
+  clusters by panel.
+- **A test that rejects with unbalanced panels.** `bplmtest` scaled by the shortest panel, as `xttest2`
+  does, and rejected about 90% of the time under independence.
 - **Counts and sums in Float16.** Large searches with `_16` gave a `NaN` order and the first model as the
   best one.
 - **Rounding noise used as a regressor**, in the White test with only two fitted values.
