@@ -34,9 +34,24 @@ Everything in the repo is written in English.
 | Code style, tests, numerics, performance | [`.agents/rules/coding-standards.md`](.agents/rules/coding-standards.md) |
 | Vocabulary (GUM, criteria, OBM, ols_fe…) | [`.agents/context/domain-glossary.md`](.agents/context/domain-glossary.md) |
 | Where things go and how they are named | [`.agents/context/project-structure.md`](.agents/context/project-structure.md) |
+| Why it is built this way, and what is still open | The ADRs in [`docs/adr/`](docs/adr/README.md) |
 | Where the code is heading (stages, target layout, correctness gate) | [`REFACTORING_PLAN.md`](REFACTORING_PLAN.md) |
 | The method and its validation | The Stata Journal article on `gsreg` (Gluzmann and Panigo, 2015) and the JuliaCon 2019 paper in [`paper/`](paper/) |
 | How the agent workspace is organized | [`.agents/README.md`](.agents/README.md) |
+
+## Where docs live
+
+Each kind of knowledge has one home, and the others link to it:
+
+- **The issue says what to build** and how to check it.
+- **The ADR says why**: one decision, with the options that were weighed
+  ([`docs/adr/`](docs/adr/README.md)). A decision that changes is a new ADR.
+- **The guardrails and the coding standards say what to respect**, as a checklist that cites its source.
+- **The plan says what comes next** and in what order.
+- **`README.md` and `docs/src/` say what the package does today**, in the present tense. They describe
+  how it works, never a bug: a bug is an issue, and a limit the user will hit is an error message.
+- **`CHANGELOG.md` says what changed for a user**, and whether a published result should be computed
+  again.
 
 ## Workflow
 
@@ -48,10 +63,16 @@ Everything in the repo is written in English.
    review feedback and red checks with `review-pr`. Branches are `<type>/<issue-number>-<slug>`
    (`fix/7-intercept-only-model`), commits are Conventional Commits with `Refs #N` in the body,
    and the PR closes its issue with `Closes #N`.
-3. **Change the docs with the code.** A change to an option, a default, an output column or a
+3. **Decisions first.** A change that decides something new about the method, the API or the layout
+   writes its ADR in the same PR, from [`docs/adr/template.md`](docs/adr/template.md).
+4. **Prove every number.** A change that can move a result goes through the `results-review` skill
+   before it is committed.
+5. **Change the docs with the code.** A change to an option, a default, an output column or a
    test statistic updates `README.md` and `docs/src/` in the same PR.
-4. **Release** with the `make-release` skill, only when the user asks.
-5. **Close the loop.** Run `retro` after a substantive session.
+6. **Before closing an issue or merging a PR with several parts**, run `delivery-check`: what was
+   delivered is what was asked. The `auditors` run when the user asks for them.
+7. **Release** with the `make-release` skill, only when the user asks.
+8. **Close the loop.** Run `retro` after a substantive session.
 
 ## Before you implement
 
@@ -73,18 +94,25 @@ Everything in the repo is written in English.
 
 The standing bar for every change, on top of what the issue asks. Review checks it every time.
 
+**Acceptance criteria are testable.** Each names an input, an action and an observable outcome, so a
+`@test` can pass or fail it. Not a criterion: "supports unbalanced panels". A criterion: "with one firm
+missing 1935, the standard errors of `ols_fe` equal those of `xtreg, fe`". A criterion on a numeric
+result names its reference, and one on bad data states the error.
+
+- Every acceptance criterion of the issue is met, and the PR says how each was verified.
 - `make check` and `make test` pass locally, and the Checks and Tests workflows pass in CI on the
   LTS and the latest Julia.
 - New behavior has a test that asserts its result (`@test`), not only that it runs; a numeric
   result is compared with expected values within the tolerance of its precision, and a value
   taken from Stata names the Stata command that produced it.
-- A change in a numeric result, a default or the output layout is stated in the PR, with the
-  values before and after, and follows the semver rule of
+- A change in a numeric result, a default or the output layout is stated in the PR and in
+  `CHANGELOG.md`, with the values before and after, and follows the semver rule of
   [guardrail 5](.agents/rules/architecture-guardrails.md).
 - A performance claim comes with the benchmark that measured it, before and after, on the same
   machine.
 - No [guardrail](.agents/rules/architecture-guardrails.md) is broken.
-- `README.md` and `docs/src/` describe the change; an exported name has a docstring.
+- `README.md` and `docs/src/` describe the change; an exported name has a docstring; a decision made
+  here is in its ADR.
 - No secrets or personal data in the diff, and no tool attribution in commits, the PR or docs.
 
 ## Tooling
@@ -93,25 +121,32 @@ Every command goes through the root [`Makefile`](Makefile); `make` alone lists t
 need `git`, Julia through [juliaup](https://github.com/JuliaLang/juliaup) with the `release` and
 `lts` channels (`juliaup add release`, `juliaup add lts`), [uv](https://docs.astral.sh/uv/), which
 runs pre-commit at the pinned version, and `python3` for the scripts in `tooling/` (stdlib only).
+Node.js is needed only for `make test-tooling`, and Docker only for `make megalinter`.
 
 | Target | What it does |
 |--------|--------------|
 | `make setup` | Once per clone: the `pre-commit` and `commit-msg` hooks, and `Pkg.instantiate()` |
 | `make check` | Every hook of `.pre-commit-config.yaml` over the whole repo: exactly what `checks.yaml` runs |
 | `make test` | The test suite, Aqua included, as `tests.yaml` runs it; `JULIA="julia +lts"` runs it on the LTS |
-| `make lint-docs`, `make check-docs` | markdownlint; broken relative links and anchors in the Markdown docs |
+| `make test-tooling` | The tests of `tooling/` and of the auditors' workflow |
+| `make lint-docs`, `make check-docs` | markdownlint; broken relative links and anchors in the Markdown docs, and the ADR index |
+| `make check-pins` | Fails when a version written in two files (gitleaks, pre-commit, MegaLinter, the package) is not the same in both |
+| `make megalinter` | The wider linters of `code-quality.yaml`, run locally |
 | `make lint-workflows` | actionlint and zizmor |
 | `make sync-agents`, `make check-agents` | Write, or check, the skill pointers in `.claude/skills/` |
 
 **Hooks.** [`.pre-commit-config.yaml`](.pre-commit-config.yaml) is the single list of checks: the
 commit hook, `make check` and CI all run it. It runs file hygiene, gitleaks on the staged change,
-actionlint and zizmor on the workflows, markdownlint, `check-docs` (relative links and anchors),
-yamllint, Ruff on `tooling/`, and `check-agents`. The `commit-msg` stage rejects tool attribution.
-`Reproducibility/` and `paper/` are excluded
+actionlint and zizmor on the workflows, markdownlint, `check-docs` (relative links, anchors and the ADR
+index), yamllint, Ruff on `tooling/`, `check-agents`, `check-pins` and the tests of the tooling. The
+`commit-msg` stage rejects tool attribution. `Reproducibility/` and `paper/` are excluded
 ([guardrail 8](.agents/rules/architecture-guardrails.md)).
 
 **CI.** `tests.yaml` runs the test suite on the LTS and the latest Julia on Linux, and the latest
-on macOS (Apple Silicon). `checks.yaml` runs `make check` and a gitleaks scan of the whole history.
+on macOS (Apple Silicon), also every Monday, since a release of a dependency can break the package with
+no commit here; one job sends the coverage to Codecov, which never blocks. `code-quality.yaml` runs
+MegaLinter on pull requests and blocks only on the linters [`.mega-linter.yml`](.mega-linter.yml) lists.
+`checks.yaml` runs `make check` and a gitleaks scan of the whole history.
 `pr-text.yaml` runs the attribution check on every commit message of the PR, its title and its
 body. `tagbot.yaml` tags a release after the registry merges it, and `compat-helper.yaml` proposes
 compat bumps for the Julia dependencies; Dependabot proposes updates to the actions and the hooks.
@@ -144,8 +179,10 @@ says how to add one.
 | `create-commit` | Commit a scoped change with a Conventional Commit message |
 | `make-pr` | Fill the PR template, show the body, push and open the PR against `master` |
 | `review-pr` | Triage review comments and failing checks, fix, and report back with evidence |
-| `auditors` | Review PRs, branches or areas of `master` through review profiles, each finding challenged by a refuter |
+| `auditors` | Audit PRs, branches, areas of `master` or the open issues through 22 review profiles, with a refuter for every finding |
 | `make-release` | Bump the version, register it with the General registry and check the tag and release |
+| `results-review` | Check a change in a number against its Stata reference, with a checklist that does not accept coverage as proof |
+| `delivery-check` | Trace an issue, PR or release back to what was asked, before closing or shipping it |
 | `retro` | Capture lessons and improve this workspace |
 
 ## Boundaries

@@ -3,4 +3,7 @@ line-length = 110
 target-version = "py310"
 
 [lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "S"]
+
+[lint.per-file-ignores]
+"tooling/tests/*" = ["S101"]

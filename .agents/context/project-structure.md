@@ -148,6 +148,18 @@ benchmark/
 `test/20x100.jl` is an old manual timing script, not part of the suite; it moves to
 `benchmark/experiments/` in Stage 0.
 
+## `docs/` and `tooling/`
+
+```text
+docs/
+├── src/                        The documentation site (Documenter): what the package does
+└── adr/                        The decisions, one file each, with their index; not part of the site
+
+tooling/
+├── *.py                        The repo's checks, run by the hooks and by make
+└── tests/                      Their tests, and those of the auditors' workflow
+```
+
 ## Naming
 
 - `Reproducibility/` keeps its capital letter on purpose: the published JuliaCon 2019 paper

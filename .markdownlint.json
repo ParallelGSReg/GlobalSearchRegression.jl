@@ -3,8 +3,6 @@
   "MD013": false,
   "MD060": false,
   "MD033": {
-    "allowed_elements": [
-      "sup"
-    ]
+    "allowed_elements": ["sup"]
   }
 }

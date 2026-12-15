@@ -27,6 +27,8 @@ session starts better. One retro is one iteration of the loop, recorded in
    | A recurring workflow | a skill under `.agents/skills/` |
    | A constraint on code | `.agents/rules/` |
    | Vocabulary or layout | `.agents/context/` |
+   | A decision and its reasons | an ADR in `docs/adr/` |
+   | A defect a review should have seen | the Calibration of an auditor profile |
    | The bar for "done" | the Definition of Done in `AGENTS.md` |
    | What the package does, an option or an output | `README.md` and `docs/src/` |
    | A check that should have caught it | a hook in `.pre-commit-config.yaml`, a check in `tooling/`, or a test in `test/` |

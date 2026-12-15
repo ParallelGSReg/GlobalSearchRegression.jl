@@ -39,9 +39,13 @@ body ("just the description"), stop after showing it.
        and after; plus the correctness gate of `REFACTORING_PLAN.md`, section 6;
      - a fix or a feature that moves results: the values before and after, and the Stata command
        that confirms the new ones ([guardrail 2](../../rules/architecture-guardrails.md)).
+   - **Acceptance criteria**: copied from the issue, each one checked only when verified, saying how.
+     Without an issue, write what the PR has to achieve.
    - **Checklist**: the short form of the
      [Definition of Done](../../../AGENTS.md#definition-of-done). Check what was actually run or
      verified; mark the rest n/a, never check an item that was not done.
+   - When the PR gains commits after it was opened, write the body again from the whole diff: the
+     sentence that was true for the first commit may not be true now.
    - **Notes**: risks, follow-ups, the semver impact ([guardrail 5](../../rules/architecture-guardrails.md));
      or omit.
 5. **Show the body** to the user. If they asked only for the body, stop here.

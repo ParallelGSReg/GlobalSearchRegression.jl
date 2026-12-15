@@ -18,7 +18,8 @@ them by number, so a new rule goes at the end.
    tests, Breusch-Godfrey, the panel Wald test (`xttest3`), Wooldridge (`xtserial`) and the
    Breusch-Pagan LM test (`xttest2`); the three panel tests name their Stata package in a comment
    in [`src/utils.jl`](../../src/utils.jl). A deliberate deviation is written in a comment next to the code and in the docs. Source:
-   the Stata `gsreg` command and its Stata Journal article (Gluzmann and Panigo, 2015).
+   the Stata `gsreg` command and its Stata Journal article (Gluzmann and Panigo, 2015), and
+   [ADR 0001](../../docs/adr/0001-stata-is-the-reference.md).
 3. **Parallel equals serial.** `parallel = n` distributes the models across `Distributed` workers
    and `SharedArrays`; the results never depend on the number of workers or the order they finish
    in. A change to the engine ([`src/core.jl`](../../src/core.jl) today, `src/search/` after the
@@ -54,10 +55,12 @@ them by number, so a new rule goes at the end.
     of [`REFACTORING_PLAN.md`](../../REFACTORING_PLAN.md). New code goes into its target file;
     dependencies go one way, in include order (`interface/` last, nothing calls it). A change to
     the layout itself updates the plan and the project structure in the same PR, with the
-    maintainers' agreement. Protects: a codebase each contributor can find their way in, and
+    maintainers' agreement. Source: [ADR 0002](../../docs/adr/0002-one-module-organized-in-folders.md).
+    Protects: a codebase each contributor can find their way in, and
     `@everywhere using GlobalSearchRegression` staying enough for the workers.
 11. **A PR keeps every result or changes results on purpose, never both.** Moving code,
     refactoring and speeding it up leave the results matrix unchanged within the tolerances of
     the plan's correctness gate (section 6), checked by the golden tests; a fix or a feature
     that changes results is its own PR, under rule 1. No existing code moves before the golden
-    tests exist. Protects: that a reviewer can tell a refactor from a behavior change.
+    tests exist. Source: [ADR 0003](../../docs/adr/0003-keep-results-or-change-them-on-purpose.md).
+    Protects: that a reviewer can tell a refactor from a behavior change.

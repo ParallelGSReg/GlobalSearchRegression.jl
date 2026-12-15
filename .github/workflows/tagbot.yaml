@@ -11,6 +11,7 @@ on: # yamllint disable-line rule:truthy
     inputs:
       lookback:
         description: Days to look back for registered versions
+        type: string
         default: "3"
 
 permissions:

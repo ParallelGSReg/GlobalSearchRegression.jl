@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Fail when a Markdown link stops pointing at something that exists.
+"""Fail when a Markdown link or the index of the ADRs stops matching the repo.
 
 Every relative Markdown link (inline or reference-style) in the maintained docs must point at a
 file or folder that exists, and a `#anchor` into a Markdown file must match one of its headings
 (GitHub slugs). External URLs are not checked. Markdownlint does not catch either failure, and
 the agent workspace, the guardrails and the refactoring plan cite each other by path and anchor.
+
+The ADRs of docs/adr/ are named NNNN-<slug>.md with the title "# NNNN. ...", numbered from 0001 with
+no gaps, listed in the index of docs/adr/README.md, and cite only earlier ADRs, except in their Status
+line, which can name the one that replaced them.
 
 The frozen archives (Reproducibility/, paper/) and skill templates full of <placeholders> are
 skipped.
@@ -23,6 +27,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ADR_DIR = ROOT / "docs" / "adr"
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "build"}
 # Frozen archives and templates: not maintained as links.
@@ -37,6 +42,10 @@ REF_LINK_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.M)
 EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.M)
 MD_LINK_TEXT_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+ADR_FILE_RE = re.compile(r"^(\d{4})-[a-z0-9-]+\.md$")
+# An ADR cited in prose ("ADR 0002", "ADRs 0001 and 0003") or by a link to its file.
+ADR_PROSE_RE = re.compile(r"\bADRs?\s+\d{4}(?:(?:\s*,\s*|\s*,?\s+(?:and|or)\s+)\d{4})*")
+ADR_LINK_RE = re.compile(r"[(/](\d{4})-[a-z0-9-]+\.md")
 
 
 def rel(path: Path) -> str:
@@ -92,13 +101,43 @@ def check_links() -> list[str]:
     return errors
 
 
+def check_adrs(folder: Path | None = None) -> list[str]:
+    folder = folder or ADR_DIR
+    errors = []
+    index = (folder / "README.md").read_text(encoding="utf-8")
+    numbers = []
+    for path in sorted(folder.glob("*.md")):
+        if path.name in {"README.md", "template.md"}:
+            continue
+        match = ADR_FILE_RE.match(path.name)
+        if not match:
+            errors.append(f"docs/adr/{path.name}: the name is not NNNN-<kebab-slug>.md")
+            continue
+        number = match[1]
+        numbers.append(int(number))
+        text = path.read_text(encoding="utf-8")
+        if not text.startswith(f"# {number}. "):
+            errors.append(f"docs/adr/{path.name}: the first line is not '# {number}. Title'")
+        if f"]({path.name})" not in index:
+            errors.append(f"docs/adr/README.md: {path.name} is not in the index")
+        body = "\n".join(line for line in text.splitlines() if not line.startswith("**Status:**"))
+        cited = set(ADR_LINK_RE.findall(body))
+        for group in ADR_PROSE_RE.findall(body):
+            cited.update(re.findall(r"\d{4}", group))
+        for later in sorted(n for n in cited if int(n) > int(number)):
+            errors.append(f"docs/adr/{path.name}: cites the later ADR {later}")
+    if sorted(numbers) != list(range(1, len(numbers) + 1)):
+        errors.append(f"docs/adr/: the numbers are not 1 to {len(numbers)} without gaps or repeats")
+    return errors
+
+
 def main() -> int:
-    errors = check_links()
+    errors = check_links() + check_adrs()
     if errors:
         print("\n".join(errors))
         print(f"{len(errors)} docs error(s).")
         return 1
-    print("Docs OK: relative links and anchors.")
+    print("Docs OK: relative links, anchors and the ADR index.")
     return 0
 
 

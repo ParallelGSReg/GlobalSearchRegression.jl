@@ -74,6 +74,18 @@ repos:
         language: system
         pass_filenames: false
         files: \.md$|^tooling/check_docs\.py$
+      - id: check-pins
+        name: a version written in two files is the same in both
+        entry: python3 tooling/check_pins.py
+        language: system
+        pass_filenames: false
+        files: ^(\.agents/|\.github/workflows/|\.pre-commit-config\.yaml$|Makefile$|Project\.toml$|CHANGELOG\.md$|tooling/check_pins\.py$)
+      - id: test-tooling
+        name: tests of the repo's scripts and of the auditors' workflow
+        entry: python3 -m unittest discover -s tooling/tests
+        language: system
+        pass_filenames: false
+        files: ^(tooling/|\.agents/|AGENTS\.md$|docs/adr/)
       - id: no-tool-attribution
         name: no tool attribution in the commit message
         entry: python3 tooling/check_commit_msg.py

@@ -2,6 +2,7 @@
 *.jl.cov
 *.jl.*.cov
 *.jl.mem
+lcov.info
 deps/deps.jl
 docs/build
 # A package does not commit its Manifest: each Julia version resolves its own (Project.toml compat).
@@ -15,6 +16,9 @@ test/data/*
 !test/data/20x100.csv
 test/*.csv
 test/summary.txt
+
+# MegaLinter's reports (make megalinter)
+megalinter-reports/
 
 # Editors
 .idea

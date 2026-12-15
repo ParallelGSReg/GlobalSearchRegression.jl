@@ -35,7 +35,8 @@ endef
 
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check test lint-docs check-docs lint-workflows sync-agents check-agents
+.PHONY: help setup check test test-tooling lint-docs check-docs check-pins lint-workflows megalinter \
+	sync-agents check-agents
 
 help:
 	$(call HELP,GlobalSearchRegression.jl - repo commands)
@@ -68,15 +69,27 @@ test: ## the test suite (Aqua included), what tests.yaml runs; a few minutes
 	$(call ECHO_OK,OK: Tests passed.)
 ##> make test JULIA="julia +lts"
 
+test-tooling: ## the tests of tooling/ and of the auditors' workflow (needs Node.js)
+	@python3 -m unittest discover -s tooling/tests
+	$(call ECHO_OK,OK: Tooling tests passed.)
+
 lint-docs: ## Markdown (markdownlint)
 	@$(PRE_COMMIT) run markdownlint-cli2 --all-files
 
-check-docs: ## fail on a broken relative link or #anchor in the Markdown docs
+check-docs: ## fail on a broken relative link or #anchor in the Markdown docs,
+##| or an ADR that is not in the index
 	@python3 tooling/check_docs.py
+
+check-pins: ## fail if a version written in two files is not the same in both
+	@python3 tooling/check_pins.py
 
 lint-workflows: ## the GitHub workflows: actionlint, and zizmor for their security
 	@$(PRE_COMMIT) run actionlint --all-files
 	@$(PRE_COMMIT) run zizmor --all-files
+
+megalinter: ## the wider linters of code-quality.yaml; needs Docker
+	@docker run --rm --platform linux/amd64 -v "$(CURDIR):/tmp/lint" -e VALIDATE_ALL_CODEBASE=true \
+		ghcr.io/oxsecurity/megalinter-python:v10.2.0
 
 ##@ AGENTS
 

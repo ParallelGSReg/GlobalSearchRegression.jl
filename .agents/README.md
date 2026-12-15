@@ -22,6 +22,7 @@ content.
 .agents/rules/                 architecture-guardrails.md, coding-standards.md
 .agents/context/               domain-glossary.md, project-structure.md
 .agents/retro-log.md           one entry per retro: what was learned and what changed here
+.agents/skills/auditors/       profiles/ (one criterion per file) and auditors.js, which runs them in parallel
 ```
 
 ## Add or change a skill
@@ -36,22 +37,29 @@ content.
 
 ## Add or change a rule or context file
 
-- A rule cites its source: the code it protects, the Stata command it follows, or the paper.
+- A rule cites its source: the ADR it comes from, the code it protects, the Stata command it follows,
+  or the paper.
   The source keeps the rationale, the rule keeps the checklist.
 - Guardrails are numbered for good: other files cite them by number, so a new one goes at the end.
 - Rules and context are linked from `AGENTS.md`, so they need no pointer.
+- A new auditor profile takes the next number, a file in `profiles/`, a line in the table of `auditors.js`
+  (and a route, if a path calls for it) and a row in its `SKILL.md`; `make test-tooling` fails if one is
+  missing.
 
 ## Which rule has a check
 
 | Rule | Check |
 |------|-------|
 | Agent assets are edited only here; pointers are generated | `check-agents` hook |
-| Links between the docs, rules and plan resolve, anchors included | `check-docs` hook |
+| Links between the docs, rules and plan resolve, anchors included; the ADRs match their index and cite only earlier ones | `check-docs` hook |
+| A version written in two files is the same in both | `check-pins` hook |
+| The repo's scripts do what they say; every skill is in the table of `AGENTS.md`; the auditors never read a missing result as clean | `test-tooling` hook |
 | Every dependency has a compat entry, no stale dependencies, no ambiguities or type piracy | Aqua, in the test suite (`make test`, `tests.yaml`) |
 | The package works on the LTS and the latest Julia | `tests.yaml` matrix |
 | No secrets in the repo | `gitleaks` and `detect-private-key` hooks, the full-history scan in `checks.yaml`; Claude Code may not read `.env` files |
 | No tool attribution | `no-tool-attribution` commit-msg hook; `pr-text.yaml` on every commit of the PR, its title and its body |
 | Workflows pinned by SHA, least privilege | `actionlint` and `zizmor` hooks |
+| Indentation, the types of `tooling/`, secrets in the history | MegaLinter (`code-quality.yaml`) |
 | `Reproducibility/` and `paper/` are not reformatted | excluded from every hook in `.pre-commit-config.yaml` |
 | Never `--no-verify` or force-push | Denied in `.claude/settings.json`, for Claude Code only |
 
