@@ -15,12 +15,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tooling"))
+sys.path.insert(0, str(ROOT))
 
-import check_commit_msg  # noqa: E402
-import check_docs  # noqa: E402
-import check_pins  # noqa: E402
-import sync_agents  # noqa: E402
+from tooling import check_commit_msg, check_docs, check_pins, sync_agents  # noqa: E402
 
 
 class CommitMessage(unittest.TestCase):
