@@ -765,12 +765,12 @@ end
 Exports main results with headers to file and also creates a second file with _OBM suffix
 """
 function export_csv(output::String, result::GSRegResult)
-    file = open(output, "w")
-    obm_output = replace(output, ".csv" => "_OBM.csv")
-    obm_file = open(obm_output, "w")
-    export_csv(file, obm_file, result)
-    close(file)
-    close(obm_file)
+    path, extension = splitext(output)
+    open(output, "w") do file
+        open(string(path, "_OBM", extension), "w") do obm_file
+            export_csv(file, obm_file, result)
+        end
+    end
 end
 
 function all_ids_have_at_least_outsample(panel_id_column, outsample, id_count)::Bool

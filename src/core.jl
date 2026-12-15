@@ -401,11 +401,12 @@ function proc!(result::GSRegResult)
         ops_by_worker = div(num_operations, num_workers)
         num_jobs = (num_workers > num_operations) ? num_operations : num_workers
         remainder = num_operations - ops_by_worker * num_jobs
+        worker_ids = workers()  # not always 2, 3, ...: rmprocs leaves gaps
         jobs = []
         @inbounds @simd for num_job in 1:num_jobs
             push!(
                 jobs,
-                @spawnat num_job + 1 gsreg_proc_result!(
+                @spawnat worker_ids[num_job] gsreg_proc_result!(
                     num_job,
                     num_jobs,
                     ops_by_worker,

@@ -263,3 +263,5 @@ include("selection/criteria.jl")
 include("data/panel.jl")
 include("interface/equation.jl")
 include("interface/validation.jl")
+include("output/export.jl")
+include("search/parallel.jl")  # last: it removes the workers
