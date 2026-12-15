@@ -1,6 +1,6 @@
 ---
 name: auditors
-description: Audit pull requests, branches without a PR, areas of master or the open issues of GlobalSearchRegression.jl with read-only auditors, each applying numbered review profiles (results and Stata parity, numerics, real-world data, parallelism, public API, tests, docs, security, releases...). A strict refuter judges every finding, and the output is one table with a verdict per target. Use before merging a PR, after a large refactor, to audit an area of master or the backlog, when the user asks for the auditors.
+description: Audit a pull request, a branch or the whole of main with a few read-only auditors and one strict refuter, and follow up on it - the first round reads everything, and each later round of the same PR checks what was pending and looks only at what changed since. The record is one comment on the PR. Use when the user asks for the auditors, before merging a PR, or to see whether the findings of an audit were solved.
 ---
 
 # Auditors
