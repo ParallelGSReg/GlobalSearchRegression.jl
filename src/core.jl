@@ -124,7 +124,8 @@ end
     b, er, er2, sse, var_er, rmse,
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept || panel_id !== nothing
                                         )
 
     jbtest, wtest, panelwtest,
@@ -143,7 +144,7 @@ end
 @inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
                             ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
-                            anovastatistic, bplm, header, datatype, df_e
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
 end
@@ -192,7 +193,8 @@ end
     b, er, er2, sse, var_er, rmse,
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept || panel_id !== nothing
                                         )
 
     jbtest, wtest, panelwtest,
@@ -207,7 +209,7 @@ end
 @inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
                             ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
-                            anovastatistic, bplm, header, datatype, df_e
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
 end
@@ -256,7 +258,8 @@ end
     b, er, er2, sse, var_er, rmse,
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept || panel_id !== nothing
                                         )
 
     jbtest, wtest, panelwtest,
@@ -272,7 +275,7 @@ end
 @inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
                             ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
-                            anovastatistic, bplm, header, datatype, df_e
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
 end
@@ -321,7 +324,8 @@ end
     b, er, er2, sse, var_er, rmse,
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept || panel_id !== nothing
                                         )
 
     jbtest, wtest, panelwtest,
@@ -333,7 +337,7 @@ end
 @inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
                             ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
-                            anovastatistic, bplm, header, datatype, df_e
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
 end
@@ -354,7 +358,8 @@ function proc!(result::GSRegResult)
     num_operations = 2^expvars_num - 1
     result.onmessage("Creating environment")
     pdata = convert(SharedArray, result.data)
-    presults = fill!(SharedArray{result.datatype}(num_operations, length(keys(result.header))), NaN)
+    # Float16 cannot hold counts above 2048 exactly, nor sums of squares above 65504
+    presults = fill!(SharedArray{promote_type(result.datatype, Float32)}(num_operations, length(keys(result.header))), NaN)
     met = result.method[1]
     result.onmessage("Doing $num_operations regressions")
     if nprocs() == nworkers()
@@ -479,24 +484,18 @@ function proc!(result::GSRegResult)
     presult = nothing
     pdata = nothing
     if :cp in result.criteria
-        result.results[:, result.header[:cp]] =
-            (result.results[:, result.header[:nobs]] .- maximum(result.results[:, result.header[:ncoef]]) .- 2) .* (result.results[:, result.header[:rmse]] ./ minimum(result.results[:, result.header[:rmse]])) .-
-            (result.results[:, result.header[:nobs]] .- 2 .* result.results[:, result.header[:ncoef]])
+        store_mallows_cp!(result.results, result.header, result.panel_id === nothing ? 0 : result.id_count - result.intercept)
     end
-    len_criteria = length(result.criteria)
-    @inbounds @simd for criteria in result.criteria
-        result.results[:, result.header[:order]] +=
-            AVAILABLE_CRITERIA[criteria]["index"] * (1 / len_criteria) * ((result.results[:, result.header[criteria]] .- mean(result.results[:, result.header[criteria]])) ./ std(result.results[:, result.header[criteria]]))
-    end
+    store_composite_order!(result.results, result.header, result.criteria)
     if result.modelavg
         result.onmessage("Generating model averaging results")
         delta = maximum(result.results[:, result.header[:order]]) .- result.results[:, result.header[:order]]
         w1 = exp.(-delta / 2)
         result.results[:, result.header[:weight]] = w1 ./ sum(w1)
-        result.average = Array{Float64}(undef, 1, length(keys(result.header)))
+        result.average = fill(NaN, 1, length(keys(result.header)))
         weight_pos = (result.ttest) ? 4 : 2
 
-        all_vars = vcat(result.expvars, result.fixedvars)
+        all_vars = all_variables(result.expvars, result.fixedvars)
         @inbounds @simd for var in all_vars
             obs = result.results[:, result.header[Symbol(string(var, "_b"))]]
             if result.ttest
@@ -557,13 +556,10 @@ function to_string(result::GSRegResult)
     end
     out *= @sprintf("\n")
     out *= @sprintf("──────────────────────────────────────────────────────────────────────────────\n")
-    cols = get_selected_cols(Int64(result.bestresult[result.header[:index]]))
-    if result.fixedvars !== nothing
-        cols = append!(cols, result.fixedvars_colnum)
-    end
-    all_vars = vcat(result.expvars, result.fixedvars)
-    @inbounds @simd for pos in cols
-        varname = all_vars[pos-1]
+    all_vars = all_variables(result.expvars, result.fixedvars)
+    for varname in all_vars
+        # a covariate that the model leaves out has no coefficient
+        isnan(result.bestresult[result.header[Symbol(string(varname, "_b"))]]) && continue
         out *= @sprintf(" %-35s", varname)
         out *= @sprintf(" %-10f", result.bestresult[result.header[Symbol(string(varname, "_b"))]])
         if result.ttest
@@ -580,7 +576,8 @@ function to_string(result::GSRegResult)
     if result.paneltests !== nothing && result.paneltests
         out *= @sprintf(" ANOVA F-test                        %-10f\n", result.bestresult[result.header[:anovaftest]])
     end
-    @inbounds @simd for criteria in result.criteria
+    shown_criteria = result.outsample > 0 ? union(result.criteria, [:rmseout]) : result.criteria
+    @inbounds @simd for criteria in shown_criteria
         if AVAILABLE_CRITERIA[criteria]["verbose_show"]
             out *= @sprintf(" %-30s      %-10f\n", AVAILABLE_CRITERIA[criteria]["verbose_title"], result.bestresult[result.header[criteria]])
         end

@@ -75,9 +75,8 @@ mutable struct GSRegResult
         if :r2adj ∉ criteria && size(criteria,1 ) == 0
             push!(criteria, :r2adj)
         end
-        if :rmseout ∉ criteria && outsample != OUTSAMPLE_DEFAULT
-            push!(criteria, :rmseout)
-        end
+        # rmseout is always reported with outsample, but it only ranks the models if it was asked for
+        reported_criteria = outsample != OUTSAMPLE_DEFAULT ? union(criteria, [:rmseout]) : criteria
         nobs = size(data, 1)
         if intercept
             data = Array{datatype}(hcat(data, ones(nobs)))
@@ -90,7 +89,7 @@ mutable struct GSRegResult
             end
             push!(datanames, :_cons)
         end
-        header = get_result_header(expvars, fixedvars, ttest, residualtests, time, criteria, modelavg, paneltests)
+        header = get_result_header(expvars, fixedvars, ttest, residualtests, time, reported_criteria, modelavg, paneltests)
         new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, data_pooled, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
     end
 end

@@ -42,6 +42,9 @@ function gsreg(
 		datanames = datanames_strarr_to_symarr!(datanames)
 	end
     datanames = datanames_strarr_to_symarr!(datanames)
+    if isa(criteria, Symbol)
+        criteria = [criteria]
+    end
     if fixedvars !== nothing
         if isa(fixedvars, Symbol)
             fixedvars = [fixedvars]

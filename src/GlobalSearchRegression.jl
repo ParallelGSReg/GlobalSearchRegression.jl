@@ -5,7 +5,7 @@ module GlobalSearchRegression
 	const OUTSAMPLE_DEFAULT = 0
 	const TTEST_DEFAULT = false
 	const METHOD_DEFAULT = "qr_32"
-	const CRITERIA_DEFAULT = [:aic]
+	const CRITERIA_DEFAULT = nothing # selected by select_criteria
 	const CRITERIA_DEFAULT_OUTSAMPLE = [:rmseout]
 	const CRITERIA_DEFAULT_INSAMPLE = [:aic]
 	const RESULTSCSV_DEFAULT = nothing

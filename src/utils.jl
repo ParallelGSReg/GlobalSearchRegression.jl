@@ -30,14 +30,16 @@ end
 """
 Aggregation of main estimation instructions for inner loop in core.gsreg_single_proc_result!() function V(1) : VCE_CLUSTER === NOTHING && VCE_ROBUST === NOTHING
 """
-@inline function GSPR_main_estimation_block(depvar_data, expvars_data, depvar_out, expvars_out, nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e)
+@inline function GSPR_main_estimation_block(depvar_data, expvars_data, depvar_out, expvars_out, nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e, centered)
     bstd, rmseout = nothing, nothing
     b, er, fact = ols(depvar_data, expvars_data, met)
+    er = eltype(er) == Float16 ? Float32.(er) : er  # squares and sums of residuals overflow Float16
     er2 = er .^ 2                           # squared errors
-    sse = sum(er2)                          # residual sum of squares
+    sse = sum(abs2 ∘ Float64, er)           # residual sum of squares
     var_er = var(er)						# variance of residuals
     rmse = sqrt(sse / nobs)                 # root mean squared error
-    r2 = 1 - var_er / var(depvar_data)      # model R-squared
+    ybar = centered ? sum(Float64, depvar_data) / nobs : 0.0
+    r2 = 1 - sse / sum(y -> abs2(y - ybar), depvar_data) # R-squared; uncentered without a constant, as regress, noconstant
     if ttest
         if vce === nothing
             bstd = compute_beta_std(fact, met, sse, df_e, ncoef)
@@ -50,7 +52,7 @@ Aggregation of main estimation instructions for inner loop in core.gsreg_single_
     end
     if outsample > 0
         erout = depvar_out - expvars_out * b          # out-of-sample residuals
-        sseout = sum(erout .^ 2)                      # residual sum of squares
+        sseout = sum(abs2 ∘ Float64, erout)           # residual sum of squares
         rmseout = sqrt(sseout / size(erout, 1))       # root mean squared error
     end
     return b, er, er2, sse, var_er, rmse, r2, bstd, rmseout
@@ -209,9 +211,64 @@ function GSPR_panel_tests(paneltests, data_pooled, id_count, sse, nobs, df_e, co
 end
 
 """
+Stores the F statistic and the selected criteria of one model. `cp` and the composite order need every
+model, so `proc!` fills them in.
+"""
+function store_fit_statistics!(results, order, header, criteria, nobs, ncoef, sse, r2, df_e, intercept, panel_id)
+    results[order, header[:F]] = (r2 / (ncoef - intercept)) / ((1 - r2) / df_e)
+    if :r2adj in criteria
+        df_total = nobs - (intercept || panel_id !== nothing)
+        results[order, header[:r2adj]] = 1 - (1 - r2) * df_total / df_e
+    end
+    log_variance = log(sse / nobs)
+    aic = 2 * ncoef + nobs * log_variance
+    if :aic in criteria
+        results[order, header[:aic]] = aic
+    end
+    if :aicc in criteria
+        results[order, header[:aicc]] = aic + 2 * (ncoef + 1) * (ncoef + 2) / (nobs - ncoef - 2)
+    end
+    if :bic in criteria
+        # -2 log-likelihood + ncoef * log(nobs), as Stata's estat ic
+        results[order, header[:bic]] = nobs * (log(2π) + log_variance + 1) + ncoef * log(nobs)
+    end
+end
+
+"""
+Mallows's Cp: sse / s² - nobs + 2 * ncoef, where s² is the residual variance of the model with every
+covariate, the last row. The means that the within transformation absorbs are not counted as parameters.
+"""
+function store_mallows_cp!(results, header, absorbed)
+    column(name) = Float64.(results[:, header[name]])
+    nobs, ncoef, sse = column(:nobs) .- absorbed, column(:ncoef), column(:sse)
+    s2 = sse[end] / (nobs[end] - ncoef[end])
+    results[:, header[:cp]] = sse ./ s2 .- nobs .+ 2 .* ncoef
+end
+
+"""
+The composite order: the average of the standardized criteria, each with the sign that makes higher
+better. A criterion on which every model ties, as with a single model, does not rank.
+"""
+function store_composite_order!(results, header, criteria)
+    composite = zeros(size(results, 1))
+    for criterion in criteria
+        values = Float64.(results[:, header[criterion]])
+        all(isfinite, values) || error(NON_FINITE_CRITERION)
+        spread = length(values) > 1 ? std(values) : 0.0
+        if spread > 0
+            composite .+= AVAILABLE_CRITERIA[criterion]["index"] .* (values .- mean(values)) ./ spread ./ length(criteria)
+        end
+    end
+    results[:, header[:order]] = composite
+end
+
+"The covariates and the fixed variables, in the order of their columns."
+all_variables(expvars, fixedvars) = fixedvars === nothing ? expvars : vcat(expvars, fixedvars)
+
+"""
 Function to store estimation results of the inner loop in core.gsreg_single_proc_result!() function ============= RESIDUALTESTS AND PANELTESTS !== NOTHING (V1)
 """
-function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, panel_id, time, paneltests::Bool, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e)
+function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, panel_id, time, paneltests::Bool, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e, intercept)
     if outsample > 0
         results[order, header[:rmseout]] = rmseout
     end
@@ -219,16 +276,16 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
     results[order, header[:index]] = order
     for (index, col) in enumerate(cols)
         header[Symbol(string(all_vars[col-1], "_b"))]
-        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = datatype(b[index])
+        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = b[index]
         if ttest
-            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = datatype(bstd[index])
+            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = bstd[index]
         end
     end
     results[order, header[:nobs]] = nobs
     results[order, header[:ncoef]] = ncoef
-    results[order, header[:sse]] = datatype(sse)
-    results[order, header[:r2]] = datatype(r2)
-    results[order, header[:rmse]] = datatype(rmse)
+    results[order, header[:sse]] = sse
+    results[order, header[:r2]] = r2
+    results[order, header[:rmse]] = rmse
     results[order, header[:order]] = 0
 
     if residualtests !== nothing && residualtests
@@ -257,32 +314,14 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
             results[order, pos_t] = results[order, pos_b] / results[order, pos_bstd]
         end
     end
-    if :aic in criteria
-        results[order, header[:aic]] = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-    end
-    if :aicc in criteria
-        if :aic in criteria
-            results[order, header[:aicc]] = results[order, header[:aic]] + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        else
-            aic = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-            results[order, header[:aicc]] = aic + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        end
-    end
-    if :bic in criteria
-        results[order, header[:bic]] =
-            results[order, header[:nobs]] * log.(results[order, header[:rmse]]) + (results[order, header[:ncoef]] - 1) * log.(results[order, header[:nobs]]) + results[order, header[:nobs]] + results[order, header[:nobs]] * log(2π)
-    end
-    if :r2adj in criteria
-        results[order, header[:r2adj]] = 1 - (1 - results[order, header[:r2]]) * ((results[order, header[:nobs]] - 1) / df_e)
-    end
-    results[order, header[:F]] = (results[order, header[:r2]] / (results[order, header[:ncoef]] - 1)) / ((1 - results[order, header[:r2]]) / df_e)
+    store_fit_statistics!(results, order, header, criteria, nobs, ncoef, sse, r2, df_e, intercept, panel_id)
 end
 
 
 """
 Function to store estimation results of the inner loop in core.gsreg_single_proc_result!() function ============= RESIDUALTESTS === NOTHING && PANELTESTS::BOOL (V2)
 """
-function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, panel_id, time, paneltests::Bool, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e)
+function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, panel_id, time, paneltests::Bool, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e, intercept)
     if outsample > 0
         results[order, header[:rmseout]] = rmseout
     end
@@ -290,16 +329,16 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, 
     results[order, header[:index]] = order
     for (index, col) in enumerate(cols)
         header[Symbol(string(all_vars[col-1], "_b"))]
-        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = datatype(b[index])
+        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = b[index]
         if ttest
-            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = datatype(bstd[index])
+            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = bstd[index]
         end
     end
     results[order, header[:nobs]] = nobs
     results[order, header[:ncoef]] = ncoef
-    results[order, header[:sse]] = datatype(sse)
-    results[order, header[:r2]] = datatype(r2)
-    results[order, header[:rmse]] = datatype(rmse)
+    results[order, header[:sse]] = sse
+    results[order, header[:r2]] = r2
+    results[order, header[:rmse]] = rmse
     results[order, header[:order]] = 0
 
     if paneltests !== nothing && paneltests
@@ -315,31 +354,13 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, 
             results[order, pos_t] = results[order, pos_b] / results[order, pos_bstd]
         end
     end
-    if :aic in criteria
-        results[order, header[:aic]] = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-    end
-    if :aicc in criteria
-        if :aic in criteria
-            results[order, header[:aicc]] = results[order, header[:aic]] + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        else
-            aic = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-            results[order, header[:aicc]] = aic + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        end
-    end
-    if :bic in criteria
-        results[order, header[:bic]] =
-            results[order, header[:nobs]] * log.(results[order, header[:rmse]]) + (results[order, header[:ncoef]] - 1) * log.(results[order, header[:nobs]]) + results[order, header[:nobs]] + results[order, header[:nobs]] * log(2π)
-    end
-    if :r2adj in criteria
-        results[order, header[:r2adj]] = 1 - (1 - results[order, header[:r2]]) * ((results[order, header[:nobs]] - 1) / df_e)
-    end
-    results[order, header[:F]] = (results[order, header[:r2]] / (results[order, header[:ncoef]] - 1)) / ((1 - results[order, header[:r2]]) / df_e)
+    store_fit_statistics!(results, order, header, criteria, nobs, ncoef, sse, r2, df_e, intercept, panel_id)
 end
 
 """
 Function to store estimation results of the inner loop in core.gsreg_single_proc_result!() function ============= RESIDUALTESTS::BOOL AND PANELTESTS == NOTHING (V3)
 """
-function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, panel_id, time, paneltests::Nothing, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e)
+function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, panel_id, time, paneltests::Nothing, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e, intercept)
     if outsample > 0
         results[order, header[:rmseout]] = rmseout
     end
@@ -347,16 +368,16 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
     results[order, header[:index]] = order
     for (index, col) in enumerate(cols)
         header[Symbol(string(all_vars[col-1], "_b"))]
-        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = datatype(b[index])
+        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = b[index]
         if ttest
-            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = datatype(bstd[index])
+            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = bstd[index]
         end
     end
     results[order, header[:nobs]] = nobs
     results[order, header[:ncoef]] = ncoef
-    results[order, header[:sse]] = datatype(sse)
-    results[order, header[:r2]] = datatype(r2)
-    results[order, header[:rmse]] = datatype(rmse)
+    results[order, header[:sse]] = sse
+    results[order, header[:r2]] = r2
+    results[order, header[:rmse]] = rmse
     results[order, header[:order]] = 0
 
     if residualtests !== nothing && residualtests
@@ -380,32 +401,14 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Bool, pan
             results[order, pos_t] = results[order, pos_b] / results[order, pos_bstd]
         end
     end
-    if :aic in criteria
-        results[order, header[:aic]] = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-    end
-    if :aicc in criteria
-        if :aic in criteria
-            results[order, header[:aicc]] = results[order, header[:aic]] + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        else
-            aic = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-            results[order, header[:aicc]] = aic + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        end
-    end
-    if :bic in criteria
-        results[order, header[:bic]] =
-            results[order, header[:nobs]] * log.(results[order, header[:rmse]]) + (results[order, header[:ncoef]] - 1) * log.(results[order, header[:nobs]]) + results[order, header[:nobs]] + results[order, header[:nobs]] * log(2π)
-    end
-    if :r2adj in criteria
-        results[order, header[:r2adj]] = 1 - (1 - results[order, header[:r2]]) * ((results[order, header[:nobs]] - 1) / df_e)
-    end
-    results[order, header[:F]] = (results[order, header[:r2]] / (results[order, header[:ncoef]] - 1)) / ((1 - results[order, header[:r2]]) / df_e)
+    store_fit_statistics!(results, order, header, criteria, nobs, ncoef, sse, r2, df_e, intercept, panel_id)
 end
 
 
 """
 Function to store estimation results of the inner loop in core.gsreg_single_proc_result!() function ============= RESIDUALTESTS AND PANELTESTS === NOTHING (V4)
 """
-function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, panel_id, time, paneltests::Nothing, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e)
+function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, panel_id, time, paneltests::Nothing, criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, anovastatistic, bplm, header, datatype, df_e, intercept)
     if outsample > 0
         results[order, header[:rmseout]] = rmseout
     end
@@ -413,16 +416,16 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, 
     results[order, header[:index]] = order
     for (index, col) in enumerate(cols)
         header[Symbol(string(all_vars[col-1], "_b"))]
-        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = datatype(b[index])
+        results[order, header[Symbol(string(all_vars[col-1], "_b"))]] = b[index]
         if ttest
-            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = datatype(bstd[index])
+            results[order, header[Symbol(string(all_vars[col-1], "_bstd"))]] = bstd[index]
         end
     end
     results[order, header[:nobs]] = nobs
     results[order, header[:ncoef]] = ncoef
-    results[order, header[:sse]] = datatype(sse)
-    results[order, header[:r2]] = datatype(r2)
-    results[order, header[:rmse]] = datatype(rmse)
+    results[order, header[:sse]] = sse
+    results[order, header[:r2]] = r2
+    results[order, header[:rmse]] = rmse
     results[order, header[:order]] = 0
 
     if ttest
@@ -433,25 +436,7 @@ function GSPR_store_results!(results, outsample, ttest, residualtests::Nothing, 
             results[order, pos_t] = results[order, pos_b] / results[order, pos_bstd]
         end
     end
-    if :aic in criteria
-        results[order, header[:aic]] = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-    end
-    if :aicc in criteria
-        if :aic in criteria
-            results[order, header[:aicc]] = results[order, header[:aic]] + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        else
-            aic = 2 * results[order, header[:ncoef]] + results[order, header[:nobs]] * log(results[order, header[:sse]] / results[order, header[:nobs]])
-            results[order, header[:aicc]] = aic + (2(results[order, header[:ncoef]] + 1) * (results[order, header[:ncoef]] + 2)) / (results[order, header[:nobs]] - (results[order, header[:ncoef]] + 1) - 1)
-        end
-    end
-    if :bic in criteria
-        results[order, header[:bic]] =
-            results[order, header[:nobs]] * log.(results[order, header[:rmse]]) + (results[order, header[:ncoef]] - 1) * log.(results[order, header[:nobs]]) + results[order, header[:nobs]] + results[order, header[:nobs]] * log(2π)
-    end
-    if :r2adj in criteria
-        results[order, header[:r2adj]] = 1 - (1 - results[order, header[:r2]]) * ((results[order, header[:nobs]] - 1) / df_e)
-    end
-    results[order, header[:F]] = (results[order, header[:r2]] / (results[order, header[:ncoef]] - 1)) / ((1 - results[order, header[:r2]]) / df_e)
+    store_fit_statistics!(results, order, header, criteria, nobs, ncoef, sse, r2, df_e, intercept, panel_id)
 end
 
 
@@ -1036,8 +1021,13 @@ function validate_parameters(estimator, equation, panel_id, data, datanames, tim
     if !in_vector(equation, datanames)
         error(SELECTED_VARIABLES_DOES_NOT_EXISTS)
     end
-    if outsample == false && :rmseout in criteria
-        error(OUTSAMPLE_MISMATCH)
+    if criteria !== nothing
+        if !in_vector(criteria, keys(AVAILABLE_CRITERIA))
+            error(INVALID_CRITERIA)
+        end
+        if outsample == OUTSAMPLE_DEFAULT && :rmseout in criteria
+            error(OUTSAMPLE_MISMATCH)
+        end
     end
     if (panel_id !== nothing && estimator != "ols_fe") || (paneltests == true && estimator != "ols_fe") || (estimator == "ols_fe" && panel_id === nothing)
         error(WRONG_ESTIMATOR)
@@ -1156,14 +1146,10 @@ function finalize_data(data, equation, datanames, expvars)
 end
 
 function select_criteria(criteria, outsample)
-    if criteria == CRITERIA_DEFAULT
-        if outsample != OUTSAMPLE_DEFAULT
-            return CRITERIA_DEFAULT_OUTSAMPLE
-        else
-            return CRITERIA_DEFAULT_INSAMPLE
-        end
+    if criteria === nothing
+        return copy(outsample != OUTSAMPLE_DEFAULT ? CRITERIA_DEFAULT_OUTSAMPLE : CRITERIA_DEFAULT_INSAMPLE)
     end
-    return criteria
+    return copy(criteria)
 end
 
 """
