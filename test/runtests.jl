@@ -69,6 +69,32 @@ gsreg("x2 x1 y", data; outsample = 10) # expect 88 obs
 println("Test 15 passed")
 gsreg("x2 x1 y", data; outsample = 10, criteria = [:r2adj, :bic, :aic, :aicc, :cp, :rmse, :rmseout, :sse])
 println("Test 16 passed")
+
+# outsample = n holds out exactly the last n observations. The expected values come from an
+# independent least-squares fit on the in-sample rows.
+@testset "outsample holds out exactly n observations" begin
+    nobs_total = 60
+    x1 = [sin(i) for i in 1:nobs_total]
+    y = [1 + 2 * x1[i] + cos(3i) for i in 1:nobs_total]
+    sample_data = DataFrame(y = y, x1 = x1)
+    for outsample in (1, 10)
+        result = gsreg("y x1", copy(sample_data); outsample = outsample, method = "qr_64")
+        value(name) = result.results[1, result.header[name]]
+        insample = 1:(nobs_total - outsample)
+        heldout = (nobs_total - outsample + 1):nobs_total
+        X = [ones(nobs_total) x1]
+        beta = X[insample, :] \ y[insample]
+        @test value(:nobs) == nobs_total - outsample
+        @test value(:x1_b) ≈ beta[2] rtol = 1e-10
+        @test value(:_cons_b) ≈ beta[1] rtol = 1e-10
+        @test value(:rmseout) ≈ sqrt(sum(abs2, y[heldout] - X[heldout, :] * beta) / outsample) rtol = 1e-10
+    end
+
+    # The largest outsample the validation accepts leaves INSAMPLE_MIN_SIZE + 1 = 21 observations.
+    result = gsreg("y x1", copy(sample_data); outsample = 39)
+    @test result.results[1, result.header[:nobs]] == 21
+    @test_throws ErrorException gsreg("y x1", copy(sample_data); outsample = 40)
+end
 gsreg("x2 x1 y", data; ttest = true)
 println("Test 17 passed")
 gsreg("x2 x1 y", data; modelavg = true)
