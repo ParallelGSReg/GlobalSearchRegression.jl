@@ -1,4 +1,4 @@
-using Test, Distributed
+using Test, Distributed, DelimitedFiles
 addprocs()
 @everywhere using GlobalSearchRegression, DataFrames, Distributions, LinearAlgebra
 n = nworkers()
@@ -60,6 +60,27 @@ gsreg("x2 x1 y", Matrix(data); datanames = headers)
 println("Test 12 passed")
 gsreg("x2 x1 y", (Matrix(data), headers))
 println("Test 13 passed")
+
+# The tuple that readdlm(...; header = true) returns: the data and a 1×k matrix of names.
+@testset "data as the readdlm tuple" begin
+    x1 = [sin(i) for i in 1:40]
+    x2 = [cos(2i) for i in 1:40]
+    y = [1 + 2 * x1[i] - x2[i] + cos(3i) for i in 1:40]
+    expected = gsreg("y x*", DataFrame(y = y, x1 = x1, x2 = x2); method = "qr_64")
+    mktempdir() do dir
+        path = joinpath(dir, "data.csv")
+        writedlm(path, [["y" "x1" "x2"]; [y x1 x2]], ',')
+        for equation in ("y x*", "y ~ x1 + x2", ["y", "x1", "x2"], [:y, :x1, :x2])
+            result = gsreg(equation, readdlm(path, ',', header = true); method = "qr_64")
+            @test result.header == expected.header
+            @test isequal(result.results, expected.results)
+        end
+        # Integer data, as reported in the issue.
+        writedlm(path, [["y" "x1"]; [(i^2) % 17 for i in 1:40] [(3i) % 7 for i in 1:40]], ',')
+        result = gsreg("y *", readdlm(path, ',', Int, header = true))
+        @test result.results[1, result.header[:nobs]] == 40
+    end
+end
 
 
 ############### ARGUMENTS ##############
