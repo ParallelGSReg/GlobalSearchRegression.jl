@@ -94,7 +94,7 @@ knows its target.
 |-------|----------|
 | `GlobalSearchRegression.jl`: the `*_DEFAULT`, `AVAILABLE_*` and `AVAILABLE_CRITERIA` definitions | `constants.jl` (as `const`) |
 | `gsreg_result.jl`: `GSRegResult` | `types.jl`, with typed fields |
-| `utils.jl`: `preprocess_data`, `data_column`, `select_complete_data`, `finalize_data`, `sort_data_by_*`, `gsregsortrows`, `get_data_column_pos` | `data/prepare.jl` |
+| `utils.jl`: `preprocess_data`, `data_column`, `select_complete_data`, `check_observations`, `check_variation`, `gsregsortrows`, `get_data_column_pos` | `data/prepare.jl` |
 | `utils.jl`: `in_sample_mask_func`, `all_ids_have_at_least_outsample` | `data/samples.jl` |
 | `utils.jl`: `within_transformation`, `firstdiff_transformation`, `number_panels`, `number_periods`, `period_length`, `aggregate_sums_counts`, `extract_last_observation` | `data/panel.jl` |
 | `utils.jl`: `ols`, `ols_small`, `bread` | `estimators/factorizations.jl` |
@@ -102,7 +102,7 @@ knows its target.
 | `utils.jl`: `compute_beta_std*`, `robust_covariance`, `clustered_covariance` | `estimators/vce.jl` |
 | `utils.jl`: `GSPR_residual_tests` | `diagnostics/residual_tests.jl` |
 | `utils.jl`: `GSPR_panel_tests` | `diagnostics/specification_tests.jl` |
-| `utils.jl`: `get_result_header`, `get_data_position` | `output/layout.jl` |
+| `utils.jl`: `get_result_header` | `output/layout.jl` |
 | `core.jl`: `to_string`, `Base.show` | `output/summary.jl` |
 | `utils.jl`: `export_csv` | `output/export.jl` |
 | `utils.jl` (`GSPR_store_results!`) and `core.jl` (`proc!`): the criteria, `cp` and the composite `order` | `selection/criteria.jl` |
@@ -110,7 +110,7 @@ knows its target.
 | `utils.jl`: `get_selected_cols` | `search/combinations.jl`, with bit operations |
 | `core.jl`: `gsreg_single_proc_result!`; `utils.jl`: `GSPR_data_preparation`, `GSPR_store_results!` (one copy) | `search/kernel.jl` |
 | `core.jl`: `gsreg_proc_result!`, the partition and best-model search of `proc!` | `search/parallel.jl` |
-| `utils.jl`: `equation_str_to_strarr`, `equation_strarr_to_symarr`, `get_datanames`, `datanames_strarr_to_symarr!` | `interface/equation.jl` |
+| `utils.jl`: `equation_str_to_strarr`, `equation_strarr_to_symarr`, `get_datanames` | `interface/equation.jl` |
 | `utils.jl`: `validate_parameters`, `in_vector`, `select_criteria`, `select_datatype` | `interface/validation.jl` |
 | `interface.jl`: `gsreg(equation, data; ...)`; `core.jl`: `gsreg(depvar, expvars, data; ...)` | `interface/gsreg.jl` |
 

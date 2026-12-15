@@ -21,48 +21,43 @@ function gsreg(
     fixedvars::Union{Nothing, Symbol, Vector{Symbol}} = FIXED_VARIABLES_DEFAULT,
     vce::Union{Nothing, String} = VCE_DEFAULT,
 )
+    intercept = something(intercept, INTERCEPT_DEFAULT)
+    outsample = something(outsample, OUTSAMPLE_DEFAULT)
+    ttest = something(ttest, TTEST_DEFAULT)
+    method = something(method, METHOD_DEFAULT)
+    estimator = something(estimator, ESTIMATOR_DEFAULT)
+    modelavg = something(modelavg, MODEL_AVG_DEFAULT)
+    orderresults = something(orderresults, ORDER_RESULTS_DEFAULT)
+    onmessage = something(onmessage, ON_MESSAGE_DEFAULT)
+    time = time === nothing ? nothing : Symbol(time)
+    panel_id = panel_id === nothing ? nothing : Symbol(panel_id)
+    criteria = isa(criteria, Symbol) ? [criteria] : criteria
+    fixedvars = isa(fixedvars, Symbol) ? [fixedvars] : fixedvars === nothing ? nothing : unique(fixedvars)
     if isa(data, Tuple)
         # readdlm(...; header = true) returns the names as a 1×k matrix of AbstractString
-        data = (data[1], Symbol.(vec(data[2])))
+        data, datanames = data
     end
+    data === nothing && error(EQUATION_OR_DATA_NOT_DEFINED)
+    datanames = get_datanames(data, datanames)
     if isa(equation, String)
         equation = equation_str_to_strarr(equation)
     end
     if isa(equation, Vector{String})
-        datanames = get_datanames(data, datanames)
-        equation = equation_strarr_to_symarr(equation, datanames)
-        if isempty(equation)
-            error(VARIABLES_NOT_VALID_OR_NOT_DEFINED)
-        end
+        equation = equation_strarr_to_symarr(equation, datanames, panel_id)
     end
+    equation = unique(equation)
+    isempty(equation) && error(VARIABLES_NOT_VALID_OR_NOT_DEFINED)
     depvar = equation[1]
     expvars = equation[2:end]
-	if isa(data, Tuple)
-		data, datanames = data
-		datanames = datanames_strarr_to_symarr!(datanames)
-	end
-    datanames = datanames_strarr_to_symarr!(datanames)
-    if isa(criteria, Symbol)
-        criteria = [criteria]
-    end
-    if fixedvars !== nothing
-        if isa(fixedvars, Symbol)
-            fixedvars = [fixedvars]
-        end
-    end
-    validate_parameters(estimator, equation, panel_id, data, datanames, time, criteria, outsample, parallel, paneltests, expvars, fixedvars, vce)
-    data, datadiff, panel_id_column, panel_id_columndiff, id_count, data_pooled, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars_colnum = preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars, intercept)
-    finalize_data(data, equation, datanames, expvars)
+    validate_parameters(estimator, equation, panel_id, data, datanames, time, criteria, outsample, parallel, paneltests, expvars, fixedvars, vce, intercept)
     criteria = select_criteria(criteria, outsample)
     datatype = select_datatype(method)
-    if !isa(data, Array{datatype})
+    data, datadiff, panel_id_column, panel_id_columndiff, id_count, data_pooled, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars_colnum = preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars, intercept, criteria, method)
+    if datatype != Float64
         data = convert(Array{datatype}, data)
-        if residualtests !== nothing && residualtests && panel_id !== nothing && !isa(datadiff, Array{datatype})
-            datadiff = convert(Array{datatype}, datadiff)
-        end
-        if data_pooled !== nothing
-            data_pooled = convert(Array{datatype}, data_pooled)
-        end
+        all(isfinite, data) || error(DATA_OVERFLOWS_PRECISION)
+        datadiff = datadiff === nothing ? nothing : convert(Array{datatype}, datadiff)
+        data_pooled = data_pooled === nothing ? nothing : convert(Array{datatype}, data_pooled)
     end
     bestmodelindex =  0
     result = gsreg(

@@ -564,143 +564,56 @@ end
 end
 
 """
-Converts a multiformat equation string to a list of variables and/or wildcards.
-# Arguments
-- `equation::String`: a multiformat (Stata, R, Julia, etc) equation string.
+Splits an equation string into its terms, the dependent variable first. The terms are separated by
+spaces or commas ("y x1 x2", "y, x1, x2"), or written as in R ("y ~ x1 + x2").
 """
 function equation_str_to_strarr(equation::String)
-	if occursin("~", equation)
-		equation = replace(equation, r"\s+|\s+$/g" => " ")
-		dep_indep = split(equation, "~")
-		equation = [String(strip(ss)) for ss in vcat(dep_indep[1], split(dep_indep[2], "+"))]
-	else
-		equation = [String(strip(ss)) for ss in split(replace(equation, r"\s+|\s+$/g" => ","), ",")]
-	end
-	return equation
-end
-
-"""
-Gets datanames from data structure and returns as a Vector.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array, Tuple}`: a DataFrame or an Array or a Tuple of a DataFrame or an Array.
-- `datanames::Union{Nothing, Vector{String}, Vector{Symbol}}: an optional array of datanames.
-"""
-function get_datanames(data::Union{DataFrames.DataFrame, Array, Tuple}, datanames::Union{Nothing, Vector{String}, Vector{Symbol}})
-	if isa(data, DataFrames.DataFrame)
-		datanames = names(data)
-	elseif isa(data, Tuple)
-		datanames = data[2]
-	elseif (datanames === nothing)
-		error(DATANAMES_REQUIRED)
-	end
-	return datanames
-end
-
-"""
-Converts a multiformat equation string array to a symbol array based on datanames.
-# Arguments
-- `equation::Vector{String}`: a DataFrame or a Tuple of a DataFrame.
-- `datanames::Union{Vector{String}, Vector{Symbol}}`: a vector of stings and/or symbols.
-"""
-function equation_strarr_to_symarr(equation::Vector{String}, datanames::Union{Vector{String}, Vector{Symbol}})
-	n_equation = []
-	for e in equation
-		e = replace(e, "." => "*")
-		if e[end] == '*'
-			datanames_arr = vec([String(key)[1:length(e[1:end-1])] == e[1:end-1] ? String(key) : nothing for key in datanames])
-			append!(n_equation, filter!(x -> x !== nothing, datanames_arr))
-		else
-			append!(n_equation, [e])
-		end
-	end
-	return map(Symbol, unique(n_equation))
-end
-
-
-"""
-Converts string and/or symbol datanames array to symbol datanames set array.
-# Arguments
-- `datanames::Union{Vector{String}, Vector{Symbol}}`: an array of stings and/or symbols.
-"""
-function datanames_strarr_to_symarr!(datanames::Union{Vector{String}, Vector{Symbol}})
-	dn = datanames
-	datanames::Vector{Symbol} = []
-	for name in dn
-		push!(datanames, Symbol(name))
-	end
-	return datanames
-end
-
-"""
-Sorts data based on time variable.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array}`: a DataFrame or an Array.
-- `time`: a time variable.
-- `datanames::Vector{Symbol}`: an array of stings and/or symbols.
-"""
-function sort_data_by_time(data::Union{DataFrames.DataFrame, Array}, time::Symbol, datanames::Vector{Symbol})
-	if isa(data, DataFrames.DataFrame)
-		data = sort(data, time)
-	elseif isa(data, Array)
-		pos = findfirst(isequal(time), datanames)
-		data = gsregsortrows(data, [pos])
-	end
-	return data
-end
-
-"""
-Sorts data based on panel_id and time variables.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array}`: a DataFrame or an Array.
-- `panel_id`: a panel identifier variable.
-- `time`: a time variable.
-- `datanames::Vector{Symbol}`: an array of stings and/or symbols.
-"""
-function sort_data_by_panel_and_time(data::Union{DataFrames.DataFrame, Array}, panel_id::Symbol, time::Symbol, datanames::Vector{Symbol})
-    if isa(data, DataFrames.DataFrame)
-        data = sort(data, [panel_id, time])
-    elseif isa(data, Array)
-        panel_pos = findfirst(isequal(panel_id), datanames)
-        time_pos = findfirst(isequal(time), datanames)
-        data = gsregsortrows(data, [panel_pos, time_pos])
+    if occursin("~", equation)
+        depvar, covariates = split(equation, "~"; limit = 2)
+        terms = [depvar; split(covariates, "+")]
+    else
+        terms = split(equation, r"[\s,]+")
     end
-    return data
+    return filter(!isempty, String.(strip.(terms)))
 end
 
+"""
+The names of the variables, as symbols: the columns of a DataFrame, or the `datanames` of a matrix.
+"""
+function get_datanames(data, datanames)
+    if isa(data, DataFrames.DataFrame)
+        return Symbol.(names(data))
+    elseif datanames === nothing
+        error(DATANAMES_REQUIRED)
+    end
+    return Symbol.(vec(datanames))
+end
 
 """
-Sorts array data.
-# Arguments
-- TODO: Set arguments
+Converts the terms of an equation to the names of the variables. A term that ends in `*` or `.` and is
+not itself a name is a wildcard: it stands for every variable whose name starts with the text before
+it, except `excluded`.
+"""
+function equation_strarr_to_symarr(equation::Vector{String}, datanames::Vector{Symbol}, excluded = nothing)
+    selected = Symbol[]
+    for term in equation
+        if Symbol(term) in datanames || !endswith(term, r"[*.]")
+            push!(selected, Symbol(term))
+        else
+            prefix = chop(term)
+            matches = [name for name in datanames if startswith(String(name), prefix) && name != excluded]
+            isempty(matches) && error(string(SELECTED_VARIABLES_DOES_NOT_EXISTS, ": ", term))
+            append!(selected, matches)
+        end
+    end
+    return unique(selected)
+end
+
+"""
+Sorts the rows of a matrix by the columns `cols`, the first one first. Tied rows keep their order.
 """
 function gsregsortrows(B::AbstractMatrix, cols::Array; kws...)
-	for i in 1:length(cols) # TODO: Refactor
-		if i == 1
-			p = sortperm(B[:, cols[i]]; kws...)
-			B = B[p, :]
-		else
-			i0_old = 0
-			i1_old = 0
-			i0_new = 0
-			i1_new = 0
-			for j in 1:size(B, 1)-1
-				if B[j, cols[1:i-1]] == B[j+1, cols[1:i-1]] && i0_old == i0_new
-					i0_new = j
-				elseif B[j, cols[1:i-1]] != B[j+1, cols[1:i-1]] && i0_old != i0_new && i1_new == i1_old
-					i1_new = j
-				elseif i0_old != i0_new && j == size(B, 1) - 1
-					i1_new = j + 1
-				end
-				if i0_new != i0_old && i1_new != i1_old
-					p = sortperm(B[i0_new:i1_new, cols[i]]; kws...)
-					B[i0_new:i1_new, :] = B[i0_new:i1_new, :][p, :]
-					i0_old = i0_new
-					i1_old = i1_new
-				end
-			end
-		end
-	end
-	return B
+    return B[sortperm([Tuple(row) for row in eachrow(B[:, cols])]; kws...), :]
 end
 
 "The values of one variable of a DataFrame or a matrix."
@@ -720,9 +633,13 @@ function select_complete_data(data, vars, keys, datanames)
     for column in columns
         complete .&= .!is_empty_value.(column)
     end
+    any(complete) || error(NO_ENOUGH_OBSERVATIONS)
     selected = Matrix{Float64}(undef, count(complete), length(vars))
     for i in eachindex(vars)
-        selected[:, i] = columns[i][complete]
+        values = columns[i][complete]
+        all(value -> value isa Real, values) || error(string(WRONG_DATASET_DATATYPE, ": ", vars[i]))
+        all(isfinite, values) || error(string(NON_FINITE_DATA, ": ", vars[i]))
+        selected[:, i] = values
     end
     return selected, [columns[i][complete] for i in length(vars)+1:length(columns)]
 end
@@ -785,100 +702,25 @@ function get_data_column_pos(name::Symbol, datanames)
 end
 
 """
-TODO: No tested or refactored
-"""
-
-"""
-Returns the position of the header value based on this structure.
-	- Index
-	- Covariates
-		* b
-		* bstd
-		* T-test
-	- Equation general information merged with criteria user-defined options.
-	- Order from user combined criteria
-	- Weight
-"""
-function get_data_position(name, expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-    if fixedvars !== nothing
-        all_vars = vcat(expvars, fixedvars)
-    else
-        all_vars = expvars
-    end
-	data_cols_num = length(all_vars)
-	mult_col = (ttest == true) ? 3 : 1
-	if name == INDEX
-		return 1
-	end
-	displacement = 1
-	displacement += mult_col * (data_cols_num) + 1
-	testfields = (residualtests !== nothing && residualtests) ? ((time !== nothing) ? RESIDUAL_TESTS_TIME : RESIDUAL_TESTS_CROSS) : []
-    testfields = (paneltests !== nothing && paneltests) ? [testfields; :anovaftest; :bplmtest] : testfields
-	equation_general_information_and_criteria = unique([EQUATION_GENERAL_INFORMATION; criteria; testfields])
-	if name in equation_general_information_and_criteria
-		return displacement + findfirst(isequal(name), equation_general_information_and_criteria) - 1
-	end
-	displacement += length(equation_general_information_and_criteria)
-	if name == ORDER
-		return displacement
-	end
-	displacement += 1
-	if name == WEIGHT
-		return displacement
-	end
-	displacement = 1
-	string_name = string(name)
-	base_name = Symbol(replace(replace(replace(string_name, "_bstd" => ""), "_t" => ""), "_b" => ""))
-	if base_name in all_vars
-		displacement = displacement + (findfirst(isequal(base_name), all_vars) - 1) * mult_col
-		if occursin("_bstd", string_name)
-			return displacement + 2
-		end
-		if occursin("_b", string_name)
-			return displacement + 1
-		end
-		if occursin("_t", string_name)
-			return displacement + 3
-		end
-	end
-end
-
-"""
-Constructs the header for results based in get_data_position orders.
+The position of each column of the results: the model index, the coefficient of each covariate with its
+standard error and t statistic, the information of the equation, the criteria, the tests, the composite
+order and the weight of the model average.
 """
 function get_result_header(expvars, fixedvars, ttest, residualtests, time, criteria, modelavg, paneltests)
-	header = Dict{Symbol, Int64}()
-	header[:index] = get_data_position(:index, expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-    if fixedvars !== nothing
-        all_vars = vcat(expvars, fixedvars)
-    else
-        all_vars = expvars
+    names = [INDEX]
+    for var in all_variables(expvars, fixedvars), suffix in (ttest ? ("_b", "_bstd", "_t") : ("_b",))
+        push!(names, Symbol(var, suffix))
     end
-	for var in all_vars
-		header[Symbol(string(var, "_b"))] = get_data_position(Symbol(string(var, "_b")), expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-		if ttest
-			header[Symbol(string(var, "_bstd"))] = get_data_position(Symbol(string(var, "_bstd")), expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-			header[Symbol(string(var, "_t"))] = get_data_position(Symbol(string(var, "_t")), expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-		end
-	end
-
-	keys = unique([EQUATION_GENERAL_INFORMATION; criteria])
-	if residualtests !== nothing && residualtests
-		keys = unique([keys; (time !== nothing) ? RESIDUAL_TESTS_TIME : RESIDUAL_TESTS_CROSS])
-	end
-	if paneltests !== nothing && paneltests
-		keys = unique([keys; :anovaftest; :bplmtest])
-	end
-
-	for key in keys
-		header[key] = get_data_position(key, expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-	end
-
-	header[:order] = get_data_position(:order, expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-	if modelavg
-		header[:weight] = get_data_position(:weight, expvars, fixedvars, ttest, residualtests, time, criteria, paneltests)
-	end
-	return header
+    append!(names, unique([EQUATION_GENERAL_INFORMATION; criteria]))
+    if something(residualtests, false)
+        append!(names, time !== nothing ? RESIDUAL_TESTS_TIME : RESIDUAL_TESTS_CROSS)
+    end
+    if something(paneltests, false)
+        append!(names, [:anovaftest, :bplmtest])
+    end
+    push!(names, ORDER)
+    modelavg && push!(names, WEIGHT)
+    return Dict{Symbol, Int64}(name => position for (position, name) in enumerate(names))
 end
 
 function in_vector(sub_vector, vector)
@@ -945,6 +787,7 @@ function in_sample_mask_func(panel_id_column::Union{Nothing, Vector{Int}}, id_co
     bool_vector = trues(nobsmask)
     outsample == OUTSAMPLE_DEFAULT && return bool_vector
     if panel_id_column === nothing
+        outsample < nobsmask || error(OUTSAMPLE_HIGHER_VALUE)
         bool_vector[end-outsample+1:end] .= false
         return bool_vector
     elseif !all_ids_have_at_least_outsample(panel_id_column, outsample, id_count)
@@ -968,12 +811,19 @@ function in_sample_mask_func(panel_id_column::Union{Nothing, Vector{Int}}, id_co
 end
 
 # Helper functions for validation and preprocessing
-function validate_parameters(estimator, equation, panel_id, data, datanames, time, criteria, outsample, parallel, paneltests, expvars, fixedvars, vce)
-    if (equation == "") || (data === nothing)
-        error(EQUATION_OR_DATA_NOT_DEFINED)
+function validate_parameters(estimator, equation, panel_id, data, datanames, time, criteria, outsample, parallel, paneltests, expvars, fixedvars, vce, intercept)
+    if length(datanames) != size(data, 2) || !allunique(datanames)
+        error(DATANAMES_MISMATCH)
     end
-    if !in_vector(equation, datanames)
-        error(SELECTED_VARIABLES_DOES_NOT_EXISTS)
+    if intercept && (:_cons in equation || :_cons in something(fixedvars, Symbol[]))
+        error(RESERVED_NAME)
+    end
+    unknown = setdiff(equation, datanames)
+    if !isempty(unknown)
+        error(string(SELECTED_VARIABLES_DOES_NOT_EXISTS, ": ", join(unknown, ", ")))
+    end
+    if isempty(expvars)
+        error(NO_COVARIATES)
     end
     if criteria !== nothing
         if !in_vector(criteria, keys(AVAILABLE_CRITERIA))
@@ -1002,8 +852,6 @@ function validate_parameters(estimator, equation, panel_id, data, datanames, tim
     if outsample != OUTSAMPLE_DEFAULT
         if outsample < 0
             error(OUTSAMPLE_LOWER_VALUE)
-        elseif size(data, 1) - outsample < INSAMPLE_MIN_SIZE + size(data, 2) - 1
-            error(OUTSAMPLE_HIGHER_VALUE)
         end
     end
     if panel_id !== nothing && panel_id ∉ datanames
@@ -1015,7 +863,7 @@ function validate_parameters(estimator, equation, panel_id, data, datanames, tim
     if fixedvars !== nothing && !in_vector(fixedvars, datanames)
         error(SELECTED_FIXED_VARIABLES_DOES_NOT_EXISTS)
     end
-    if fixedvars !== nothing && in_vector([fixedvars], expvars)
+    if fixedvars !== nothing && !isdisjoint(fixedvars, equation)
         error(SELECTED_FIXED_VARIABLES_IN_EQUATION)
     end
     if vce !== nothing && vce ∉ AVAILABLE_VCE
@@ -1026,7 +874,7 @@ function validate_parameters(estimator, equation, panel_id, data, datanames, tim
     end
 end
 
-function preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars, intercept)
+function preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars, intercept, criteria, method)
     panel_id_column=nothing
     panel_id_columndiff=nothing
     id_count=nothing
@@ -1036,13 +884,13 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
     unique_times=nothing
     time_column=nothing
     has_lag=nothing
-    if panel_id !== nothing
-        data = sort_data_by_panel_and_time(data, panel_id, time, datanames)
-    elseif time !== nothing
-        data = sort_data_by_time(data, time, datanames)
-    end
     vars = [depvar; expvars; something(fixedvars, Symbol[])]
-    data, keys = select_complete_data(data, vars, panel_id === nothing ? Symbol[] : [panel_id, time], datanames)
+    sort_keys = Symbol[name for name in (panel_id, time) if name !== nothing]
+    data, keys = select_complete_data(data, vars, sort_keys, datanames)
+    if !isempty(keys)
+        rows = sortperm(collect(zip(keys...)))
+        data, keys = data[rows, :], [key[rows] for key in keys]
+    end
     if panel_id !== nothing
         panel_id_column, unique_ids = number_panels(keys[1])
         time_column = number_periods(keys[2])
@@ -1050,6 +898,8 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
         unique_times = unique(time_column)
     end
     in_sample_mask = in_sample_mask_func(panel_id_column, id_count, outsample, size(data, 1))
+    check_observations(count(in_sample_mask), length(vars) - 1, intercept, something(id_count, 0), outsample, criteria)
+    scales = [norm(@view data[in_sample_mask, i]) for i in axes(data, 2)]
     if panel_id !== nothing
         tests = something(paneltests, false) || something(residualtests, false)
         if tests && !allunique(zip(panel_id_column, time_column))
@@ -1064,6 +914,7 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
         end
         data = within_transformation(data, panel_id_column, unique_ids, in_sample_mask, intercept)
     end
+    check_variation(data[in_sample_mask, :], scales, vars, intercept, method)
     fixedvars_colnum=nothing
     if fixedvars !== nothing
         fixedvars_colnum = Int[]
@@ -1076,14 +927,50 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
     return data, datadiff, panel_id_column, panel_id_columndiff , id_count, data_pooled, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars_colnum
 end
 
-function finalize_data(data, equation, datanames, expvars)
-    expvars_data = data[:, 2:end]
-    corrmatrix = cor(expvars_data)
-    s = size(corrmatrix, 1)
-    corrminusiden = corrmatrix - Matrix{Float64}(I, s, s)
-    maxcorr = maximum(corrminusiden)
-    if maxcorr > 0.999
-        error(NON_LINEARLY_INDEPENDENT_EXPVARS)
+"""
+Checks that the model with every covariate leaves degrees of freedom for the residuals, and that a
+holdout leaves `INSAMPLE_MIN_SIZE` observations plus one per covariate.
+"""
+function check_observations(nobs, covariates, intercept, id_count, outsample, criteria)
+    if outsample != OUTSAMPLE_DEFAULT && nobs < INSAMPLE_MIN_SIZE + covariates
+        error(OUTSAMPLE_HIGHER_VALUE)
+    end
+    means = id_count > 0 ? id_count : Int(intercept)
+    # the correction of aicc divides by nobs - ncoef - 2
+    needed = :aicc in criteria ? max(covariates + means + 1, covariates + intercept + 3) : covariates + means + 1
+    nobs < needed && error(NO_ENOUGH_OBSERVATIONS)
+end
+
+"""
+The smallest distance from a covariate to the space of the others, as a share of its length, that the
+precision of the method can tell from zero. The Cholesky factorization of X'X squares the error.
+"""
+function independence_tolerance(method)
+    precision = eps(select_datatype(method))
+    tolerance = startswith(method, "cho") ? sqrt(100 * precision) : 100 * precision
+    return clamp(tolerance, sqrt(eps(Float64)), 1e-2)
+end
+
+"""
+Checks that the dependent variable varies and that the covariates, with the constant, are linearly
+independent. `data` is the in-sample data that the models use, with the dependent variable first, and
+`scales` the length of each column before the within transformation.
+"""
+function check_variation(data, scales, vars, intercept, method)
+    depvar = data[:, 1]
+    if norm(intercept ? depvar .- mean(depvar) : depvar) <= 10 * eps(Float64) * scales[1]
+        error(string(CONSTANT_DEPENDENT_VARIABLE, ": ", vars[1]))
+    end
+    X = data[:, 2:end] ./ max.(scales[2:end], floatmin(Float64))'
+    names = vars[2:end]
+    if intercept
+        X = [fill(1 / sqrt(size(X, 1)), size(X, 1)) X]
+        names = [:_cons; names]
+    end
+    factorization = qr(X, ColumnNorm())
+    dependent = findall(<=(independence_tolerance(method)), abs.(diag(factorization.R)))
+    if !isempty(dependent)
+        error(string(NON_LINEARLY_INDEPENDENT_EXPVARS, ": ", join(names[factorization.p[dependent]], ", ")))
     end
 end
 

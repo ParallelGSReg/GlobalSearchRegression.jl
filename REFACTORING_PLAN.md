@@ -236,7 +236,7 @@ benchmark/
 | New `selection/` with `criteria.jl` | The original layout had no place for the criteria or the composite `order`, which decide the best model: the core of the package |
 | `model_averaging.jl` moves from `engine/` to `selection/` | Averaging runs after the search, on the ranking; it has nothing to do with workers |
 | New `search/combinations.jl` | The mapping between a model's index and its covariates is part of the contract (the `index` column) and is where a Gray-code order would live |
-| New `output/layout.jl` | The order and names of the results columns are the CSV contract (guardrail 1); today they are spread across `get_result_header` and `get_data_position` |
+| New `output/layout.jl` | The order and names of the results columns are the CSV contract (guardrail 1); today they are in `get_result_header` |
 | `display/` becomes `output/` | It also writes files, not only displays |
 | `constants.jl` leaves the module root | The root file stays a table of contents |
 | The list is in dependency order, with `output/` before `selection/` and `search/`, and `interface/` last; inside a folder too (`prepare.jl` after `samples.jl` and `panel.jl`, `ols.jl` after `vce.jl`) | `selection/` and `search/` write rows through `output/layout.jl`'s header, `preprocess_data` calls the masks and transforms, a model's estimate computes its covariance, and `interface/` calls everything; a one-way order keeps the folders from tangling |

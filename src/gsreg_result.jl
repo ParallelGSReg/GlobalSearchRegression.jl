@@ -80,14 +80,9 @@ mutable struct GSRegResult
         nobs = size(data, 1)
         if intercept
             data = Array{datatype}(hcat(data, ones(nobs)))
-            if fixedvars !== nothing
-                push!(fixedvars, :_cons)
-                fixedvars_colnum = push!(fixedvars_colnum, size(data, 2))
-            else
-                fixedvars = [:_cons]
-                fixedvars_colnum = [size(data, 2)]
-            end
-            push!(datanames, :_cons)
+            fixedvars = [something(fixedvars, Symbol[]); :_cons]
+            fixedvars_colnum = [something(fixedvars_colnum, Int[]); size(data, 2)]
+            datanames = [datanames; :_cons]
         end
         header = get_result_header(expvars, fixedvars, ttest, residualtests, time, reported_criteria, modelavg, paneltests)
         new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, data_pooled, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
