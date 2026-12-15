@@ -7,11 +7,11 @@ function gsreg(
     criteria = nothing,
     ttest = nothing,
     method = nothing,
-    estimator = nothing, 
+    estimator = nothing,
     modelavg = nothing,
     residualtests = nothing,
     time = nothing,
-    panel_id = nothing, 
+    panel_id = nothing,
     summary = nothing,
     datanames = nothing,
     datatype = nothing,
@@ -20,13 +20,13 @@ function gsreg(
     parallel = nothing,
     paneltests = nothing,
     id_count =nothing,
-    SSB = nothing,
+    data_pooled = nothing,
     bestmodelindex=nothing,
     panel_id_column = nothing,
     datadiff = nothing,
     panel_id_columndiff = nothing,
     in_sample_mask=nothing,
-    in_sample_maskdiff=nothing,
+    has_lag=nothing,
     unique_ids=nothing,
     unique_times=nothing,
     time_column=nothing,
@@ -56,13 +56,13 @@ function gsreg(
         parallel,
         paneltests,
         id_count,
-        SSB,
+        data_pooled,
         bestmodelindex,
         panel_id_column,
         datadiff,
         panel_id_columndiff,
         in_sample_mask,
-        in_sample_maskdiff,
+        has_lag,
         unique_ids,
         unique_times,
         time_column,
@@ -98,12 +98,12 @@ end
     header,
     paneltests::Bool,
     id_count,
-    SSB,
+    data_pooled,
     panel_id_column,
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -113,39 +113,40 @@ end
     met,
     )
 
-    depvar_data, expvars_data, nobs, 
-    ncoef, panel_id_column, 
-    depvar_out, expvars_out, cols   =   @inline GSPR_data_preparation(
-                                        order, data, fixedvars, fixedvars_colnum, 
+    depvar_data, expvars_data, nobs,
+    ncoef, panel_id_column,
+    depvar_out, expvars_out, cols, df_e = GSPR_data_preparation(
+                                        order, data, fixedvars, fixedvars_colnum,
                                         intercept, in_sample_mask, panel_id, panel_id_column,
-                                        outsample
+                                        outsample, id_count
                                         )
 
-    b, er, er2, sse, var_er, rmse, 
-    r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
-                                        depvar_data, expvars_data, depvar_out, expvars_out, 
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column
-                                        ) 
-    
-    jbtest, wtest, panelwtest, 
-    bgtest, wootest                 =   @inline GSPR_residual_tests(
-                                        residualtests, panel_id, cols, intercept, in_sample_maskdiff, 
-                                        datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count, 
+    b, er, er2, sse, var_er, rmse,
+    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+                                        depvar_data, expvars_data, depvar_out, expvars_out,
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept
+                                        )
+
+    jbtest, wtest, panelwtest,
+    bgtest, wootest                 =   GSPR_residual_tests(
+                                        residualtests, panel_id, cols, intercept, has_lag,
+                                        datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count,
                                         panel_id_column,var_er, time
                                         )
 
-    anovastatistic, bplm            =   @inline GSPR_panel_tests(
-                                        paneltests, SSB, id_count, sse, nobs, ncoef, unique_times, 
-                                        unique_ids, er, time_column, panel_id_column
+    anovastatistic, bplm            =   GSPR_panel_tests(
+                                        paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept,
+                                        in_sample_mask, unique_times, unique_ids, er, time_column, panel_id_column
                                         )
-    
-    
-@inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests, 
-                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, 
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, 
-                            anovastatistic, bplm, header, datatype
+
+
+GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
+                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
+                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
-   
+
 end
 
 # (V2) RESIDUALTESTS === NOTHING AND PANELTESTS:: BOOL
@@ -166,12 +167,12 @@ end
     header,
     paneltests::Bool,
     id_count,
-    SSB,
+    data_pooled,
     panel_id_column,
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -181,35 +182,36 @@ end
     met,
     )
 
-    depvar_data, expvars_data, nobs, 
-    ncoef, panel_id_column, 
-    depvar_out, expvars_out, cols   =   @inline GSPR_data_preparation(
-                                        order, data, fixedvars, fixedvars_colnum, 
+    depvar_data, expvars_data, nobs,
+    ncoef, panel_id_column,
+    depvar_out, expvars_out, cols, df_e = GSPR_data_preparation(
+                                        order, data, fixedvars, fixedvars_colnum,
                                         intercept, in_sample_mask, panel_id, panel_id_column,
-                                        outsample
+                                        outsample, id_count
                                         )
 
-    b, er, er2, sse, var_er, rmse, 
-    r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
-                                        depvar_data, expvars_data, depvar_out, expvars_out, 
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column
-                                        ) 
-    
-    jbtest, wtest, panelwtest, 
+    b, er, er2, sse, var_er, rmse,
+    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+                                        depvar_data, expvars_data, depvar_out, expvars_out,
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept
+                                        )
+
+    jbtest, wtest, panelwtest,
     bgtest, wootest                 =   nothing, nothing, nothing, nothing, nothing
 
-    anovastatistic, bplm            =   @inline GSPR_panel_tests(
-                                        paneltests, SSB, id_count, sse, nobs, ncoef, unique_times, 
-                                        unique_ids, er, time_column, panel_id_column
+    anovastatistic, bplm            =   GSPR_panel_tests(
+                                        paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept,
+                                        in_sample_mask, unique_times, unique_ids, er, time_column, panel_id_column
                                         )
-    
-    
-@inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests, 
-                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, 
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, 
-                            anovastatistic, bplm, header, datatype
+
+
+GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
+                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
+                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
-   
+
 end
 
 # (V3) RESIDUALTESTS::BOOL && NOTHING AND PANELTESTS === NOTHING
@@ -230,12 +232,12 @@ end
     header,
     paneltests::Nothing,
     id_count,
-    SSB,
+    data_pooled,
     panel_id_column,
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -245,36 +247,37 @@ end
     met,
     )
 
-    depvar_data, expvars_data, nobs, 
-    ncoef, panel_id_column, 
-    depvar_out, expvars_out, cols   =   @inline GSPR_data_preparation(
-                                        order, data, fixedvars, fixedvars_colnum, 
+    depvar_data, expvars_data, nobs,
+    ncoef, panel_id_column,
+    depvar_out, expvars_out, cols, df_e = GSPR_data_preparation(
+                                        order, data, fixedvars, fixedvars_colnum,
                                         intercept, in_sample_mask, panel_id, panel_id_column,
-                                        outsample
+                                        outsample, id_count
                                         )
 
-    b, er, er2, sse, var_er, rmse, 
-    r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
-                                        depvar_data, expvars_data, depvar_out, expvars_out, 
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column
-                                        ) 
-    
-    jbtest, wtest, panelwtest, 
-    bgtest, wootest                 =   @inline GSPR_residual_tests(
-                                        residualtests, panel_id, cols, intercept, in_sample_maskdiff, 
-                                        datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count, 
+    b, er, er2, sse, var_er, rmse,
+    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+                                        depvar_data, expvars_data, depvar_out, expvars_out,
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept
+                                        )
+
+    jbtest, wtest, panelwtest,
+    bgtest, wootest                 =   GSPR_residual_tests(
+                                        residualtests, panel_id, cols, intercept, has_lag,
+                                        datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count,
                                         panel_id_column,var_er, time
                                         )
 
     anovastatistic, bplm            =   nothing, nothing
-    
-    
-@inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests, 
-                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, 
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, 
-                            anovastatistic, bplm, header, datatype
+
+
+GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
+                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
+                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
-   
+
 end
 
 # (V4) RESIDUALTESTS AND PANELTESTS === NOTHING
@@ -295,12 +298,12 @@ end
     header,
     paneltests::Nothing,
     id_count,
-    SSB,
+    data_pooled,
     panel_id_column,
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -310,38 +313,39 @@ end
     met,
     )
 
-    depvar_data, expvars_data, nobs, 
-    ncoef, panel_id_column, 
-    depvar_out, expvars_out, cols   =   @inline GSPR_data_preparation(
-                                        order, data, fixedvars, fixedvars_colnum, 
+    depvar_data, expvars_data, nobs,
+    ncoef, panel_id_column,
+    depvar_out, expvars_out, cols, df_e = GSPR_data_preparation(
+                                        order, data, fixedvars, fixedvars_colnum,
                                         intercept, in_sample_mask, panel_id, panel_id_column,
-                                        outsample
+                                        outsample, id_count
                                         )
 
-    b, er, er2, sse, var_er, rmse, 
-    r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
-                                        depvar_data, expvars_data, depvar_out, expvars_out, 
-                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column
-                                        ) 
-    
-    jbtest, wtest, panelwtest, 
+    b, er, er2, sse, var_er, rmse,
+    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+                                        depvar_data, expvars_data, depvar_out, expvars_out,
+                                        nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
+                                        intercept
+                                        )
+
+    jbtest, wtest, panelwtest,
     bgtest, wootest                 =   nothing, nothing, nothing, nothing, nothing
 
     anovastatistic, bplm            =   nothing, nothing
-    
-    
-@inline GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests, 
-                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs, 
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest, 
-                            anovastatistic, bplm, header, datatype
+
+
+GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
+                            criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
+                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            anovastatistic, bplm, header, datatype, df_e, intercept
                             )
-   
+
 end
 
 @inline function gsreg_proc_result!(
     num_job,
-    num_jobs, 
-    ops_by_worker, 
+    num_jobs,
+    ops_by_worker,
     opts...)
     @inbounds @simd for j in 1:ops_by_worker
         order = (j - 1) * num_jobs + num_job
@@ -354,7 +358,8 @@ function proc!(result::GSRegResult)
     num_operations = 2^expvars_num - 1
     result.onmessage("Creating environment")
     pdata = convert(SharedArray, result.data)
-    presults = fill!(SharedArray{result.datatype}(num_operations, length(keys(result.header))), NaN)
+    # Float16 cannot hold counts above 2048 exactly, nor sums of squares above 65504
+    presults = fill!(SharedArray{promote_type(result.datatype, Float32)}(num_operations, length(keys(result.header))), NaN)
     met = result.method[1]
     result.onmessage("Doing $num_operations regressions")
     if nprocs() == nworkers()
@@ -376,12 +381,12 @@ function proc!(result::GSRegResult)
                 result.header,
                 result.paneltests,
                 result.id_count,
-                result.SSB,
+                result.data_pooled,
                 result.panel_id_column,
                 result.datadiff,
                 result.panel_id_columndiff,
                 result.in_sample_mask,
-                result.in_sample_maskdiff,
+                result.has_lag,
                 result.unique_ids,
                 result.unique_times,
                 result.time_column,
@@ -396,11 +401,12 @@ function proc!(result::GSRegResult)
         ops_by_worker = div(num_operations, num_workers)
         num_jobs = (num_workers > num_operations) ? num_operations : num_workers
         remainder = num_operations - ops_by_worker * num_jobs
+        worker_ids = workers()  # not always 2, 3, ...: rmprocs leaves gaps
         jobs = []
         @inbounds @simd for num_job in 1:num_jobs
             push!(
                 jobs,
-                @spawnat num_job + 1 gsreg_proc_result!(
+                @spawnat worker_ids[num_job] gsreg_proc_result!(
                     num_job,
                     num_jobs,
                     ops_by_worker,
@@ -419,12 +425,12 @@ function proc!(result::GSRegResult)
                     result.header,
                     result.paneltests,
                     result.id_count,
-                    result.SSB,
-                    result.panel_id_column, 
+                    result.data_pooled,
+                    result.panel_id_column,
                     result.datadiff,
                     result.panel_id_columndiff,
                     result.in_sample_mask,
-                    result.in_sample_maskdiff,
+                    result.has_lag,
                     result.unique_ids,
                     result.unique_times,
                     result.time_column,
@@ -458,12 +464,12 @@ function proc!(result::GSRegResult)
                     result.header,
                     result.paneltests,
                     result.id_count,
-                    result.SSB,
+                    result.data_pooled,
                     result.panel_id_column,
                     result.datadiff,
                     result.panel_id_columndiff,
                     result.in_sample_mask,
-                    result.in_sample_maskdiff,
+                    result.has_lag,
                     result.unique_ids,
                     result.unique_times,
                     result.time_column,
@@ -479,24 +485,18 @@ function proc!(result::GSRegResult)
     presult = nothing
     pdata = nothing
     if :cp in result.criteria
-        result.results[:, result.header[:cp]] =
-            (result.results[:, result.header[:nobs]] .- maximum(result.results[:, result.header[:ncoef]]) .- 2) .* (result.results[:, result.header[:rmse]] ./ minimum(result.results[:, result.header[:rmse]])) .-
-            (result.results[:, result.header[:nobs]] .- 2 .* result.results[:, result.header[:ncoef]])
+        store_mallows_cp!(result.results, result.header, result.panel_id === nothing ? 0 : result.id_count - result.intercept)
     end
-    len_criteria = length(result.criteria)
-    @inbounds @simd for criteria in result.criteria
-        result.results[:, result.header[:order]] +=
-            AVAILABLE_CRITERIA[criteria]["index"] * (1 / len_criteria) * ((result.results[:, result.header[criteria]] .- mean(result.results[:, result.header[criteria]])) ./ std(result.results[:, result.header[criteria]]))
-    end
+    store_composite_order!(result.results, result.header, result.criteria)
     if result.modelavg
         result.onmessage("Generating model averaging results")
         delta = maximum(result.results[:, result.header[:order]]) .- result.results[:, result.header[:order]]
         w1 = exp.(-delta / 2)
         result.results[:, result.header[:weight]] = w1 ./ sum(w1)
-        result.average = Array{Float64}(undef, 1, length(keys(result.header)))
+        result.average = fill(NaN, 1, length(keys(result.header)))
         weight_pos = (result.ttest) ? 4 : 2
-        
-        all_vars = vcat(result.expvars, result.fixedvars)
+
+        all_vars = all_variables(result.expvars, result.fixedvars)
         @inbounds @simd for var in all_vars
             obs = result.results[:, result.header[Symbol(string(var, "_b"))]]
             if result.ttest
@@ -557,13 +557,10 @@ function to_string(result::GSRegResult)
     end
     out *= @sprintf("\n")
     out *= @sprintf("──────────────────────────────────────────────────────────────────────────────\n")
-    cols = get_selected_cols(Int64(result.bestresult[result.header[:index]]))
-    if result.fixedvars !== nothing
-        cols = append!(cols, result.fixedvars_colnum)
-    end
-    all_vars = vcat(result.expvars, result.fixedvars)
-    @inbounds @simd for pos in cols
-        varname = all_vars[pos-1]
+    all_vars = all_variables(result.expvars, result.fixedvars)
+    for varname in all_vars
+        # a covariate that the model leaves out has no coefficient
+        isnan(result.bestresult[result.header[Symbol(string(varname, "_b"))]]) && continue
         out *= @sprintf(" %-35s", varname)
         out *= @sprintf(" %-10f", result.bestresult[result.header[Symbol(string(varname, "_b"))]])
         if result.ttest
@@ -580,7 +577,8 @@ function to_string(result::GSRegResult)
     if result.paneltests !== nothing && result.paneltests
         out *= @sprintf(" ANOVA F-test                        %-10f\n", result.bestresult[result.header[:anovaftest]])
     end
-    @inbounds @simd for criteria in result.criteria
+    shown_criteria = result.outsample > 0 ? union(result.criteria, [:rmseout]) : result.criteria
+    @inbounds @simd for criteria in shown_criteria
         if AVAILABLE_CRITERIA[criteria]["verbose_show"]
             out *= @sprintf(" %-30s      %-10f\n", AVAILABLE_CRITERIA[criteria]["verbose_title"], result.bestresult[result.header[criteria]])
         end

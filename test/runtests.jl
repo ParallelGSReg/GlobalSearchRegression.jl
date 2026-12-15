@@ -1,4 +1,5 @@
 using Test, Distributed, DelimitedFiles
+include("aqua.jl")
 addprocs()
 @everywhere using GlobalSearchRegression, DataFrames, Distributions, LinearAlgebra
 n = nworkers()
@@ -253,3 +254,14 @@ model8=gsreg("y x1 x3", panel_data2; fixedvars = [:x2, :x4], time = :time, panel
 println(model8)
 println("Panel Test 41 (FIXED EFFECT ESTIMATOR WITH NON-SIGNIFICANT FE AND ALL TESTS) passed")
 
+############### RESULTS ################
+include("reference/helpers.jl")
+include("estimators/vce.jl")
+include("diagnostics/residual_tests.jl")
+include("diagnostics/specification_tests.jl")
+include("selection/criteria.jl")
+include("data/panel.jl")
+include("interface/equation.jl")
+include("interface/validation.jl")
+include("output/export.jl")
+include("search/parallel.jl")  # last: it removes the workers

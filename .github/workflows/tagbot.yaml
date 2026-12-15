@@ -1,0 +1,32 @@
+name: TagBot
+
+# After the General registry merges a new version (registered with @JuliaRegistrator, see the
+# make-release skill), TagBot creates its git tag and GitHub release with the changelog.
+
+on: # yamllint disable-line rule:truthy
+  issue_comment:
+    types:
+      - created
+  workflow_dispatch:
+    inputs:
+      lookback:
+        description: Days to look back for registered versions
+        type: string
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  TagBot:
+    if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # creates the tag and the release
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: JuliaRegistries/TagBot@a761b867f05e7e410011ab16b244f2fffec16c85 # v1.26.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

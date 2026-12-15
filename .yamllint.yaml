@@ -1,0 +1,8 @@
+# yamllint, run by pre-commit (the single list of checks). Relaxed rules: the YAML here is
+# workflows and tool configs, where long lines (pinned action SHAs) are normal.
+extends: relaxed
+
+rules:
+  line-length:
+    max: 120
+    level: warning

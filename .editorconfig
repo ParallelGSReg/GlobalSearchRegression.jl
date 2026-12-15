@@ -1,0 +1,34 @@
+# How every editor and agent writes files here; the pre-commit hooks check the same rules.
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.jl]
+indent_size = 4
+
+[*.py]
+indent_size = 4
+
+[{Makefile,*.mk}]
+indent_style = tab
+
+# Two trailing spaces are a Markdown line break, and a numbered list continues with three spaces.
+[*.md]
+trim_trailing_whitespace = false
+indent_size = unset
+
+# Frozen archives: the code and data behind the published tables and the JuliaCon paper.
+[{Reproducibility/**,paper/**}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
