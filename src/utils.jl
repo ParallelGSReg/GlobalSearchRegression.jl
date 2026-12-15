@@ -1002,7 +1002,7 @@ end
 function in_sample_mask_func(panel_id_column::Union{Nothing, Vector{Int}}, id_count::Union{Nothing, Vector{Int}}, outsample::Int, nobsmask::Int)::BitVector
     bool_vector = trues(nobsmask)
     if panel_id_column === nothing
-        bool_vector[end-outsample:end] .= false
+        bool_vector[end-outsample+1:end] .= false
         return bool_vector
     elseif !all_ids_have_at_least_outsample(panel_id_column, outsample, id_count)
         error("Not all ids have at least $(outsample + 2) observations.")

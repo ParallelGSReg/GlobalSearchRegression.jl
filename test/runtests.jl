@@ -1,4 +1,4 @@
-using Test, Distributed
+using Test, Distributed, DelimitedFiles
 include("aqua.jl")
 addprocs()
 @everywhere using GlobalSearchRegression, DataFrames, Distributions, LinearAlgebra
@@ -62,6 +62,27 @@ println("Test 12 passed")
 gsreg("x2 x1 y", (Matrix(data), headers))
 println("Test 13 passed")
 
+# The tuple that readdlm(...; header = true) returns: the data and a 1×k matrix of names.
+@testset "data as the readdlm tuple" begin
+    x1 = [sin(i) for i in 1:40]
+    x2 = [cos(2i) for i in 1:40]
+    y = [1 + 2 * x1[i] - x2[i] + cos(3i) for i in 1:40]
+    expected = gsreg("y x*", DataFrame(y = y, x1 = x1, x2 = x2); method = "qr_64")
+    mktempdir() do dir
+        path = joinpath(dir, "data.csv")
+        writedlm(path, [["y" "x1" "x2"]; [y x1 x2]], ',')
+        for equation in ("y x*", "y ~ x1 + x2", ["y", "x1", "x2"], [:y, :x1, :x2])
+            result = gsreg(equation, readdlm(path, ',', header = true); method = "qr_64")
+            @test result.header == expected.header
+            @test isequal(result.results, expected.results)
+        end
+        # Integer data, as reported in the issue.
+        writedlm(path, [["y" "x1"]; [(i^2) % 17 for i in 1:40] [(3i) % 7 for i in 1:40]], ',')
+        result = gsreg("y *", readdlm(path, ',', Int, header = true))
+        @test result.results[1, result.header[:nobs]] == 40
+    end
+end
+
 
 ############### ARGUMENTS ##############
 gsreg("x2 x1 y", data; intercept = false) # without constant
@@ -70,6 +91,32 @@ gsreg("x2 x1 y", data; outsample = 10) # expect 88 obs
 println("Test 15 passed")
 gsreg("x2 x1 y", data; outsample = 10, criteria = [:r2adj, :bic, :aic, :aicc, :cp, :rmse, :rmseout, :sse])
 println("Test 16 passed")
+
+# outsample = n holds out exactly the last n observations. The expected values come from an
+# independent least-squares fit on the in-sample rows.
+@testset "outsample holds out exactly n observations" begin
+    nobs_total = 60
+    x1 = [sin(i) for i in 1:nobs_total]
+    y = [1 + 2 * x1[i] + cos(3i) for i in 1:nobs_total]
+    sample_data = DataFrame(y = y, x1 = x1)
+    for outsample in (1, 10)
+        result = gsreg("y x1", copy(sample_data); outsample = outsample, method = "qr_64")
+        value(name) = result.results[1, result.header[name]]
+        insample = 1:(nobs_total - outsample)
+        heldout = (nobs_total - outsample + 1):nobs_total
+        X = [ones(nobs_total) x1]
+        beta = X[insample, :] \ y[insample]
+        @test value(:nobs) == nobs_total - outsample
+        @test value(:x1_b) ≈ beta[2] rtol = 1e-10
+        @test value(:_cons_b) ≈ beta[1] rtol = 1e-10
+        @test value(:rmseout) ≈ sqrt(sum(abs2, y[heldout] - X[heldout, :] * beta) / outsample) rtol = 1e-10
+    end
+
+    # The largest outsample the validation accepts leaves INSAMPLE_MIN_SIZE + 1 = 21 observations.
+    result = gsreg("y x1", copy(sample_data); outsample = 39)
+    @test result.results[1, result.header[:nobs]] == 21
+    @test_throws ErrorException gsreg("y x1", copy(sample_data); outsample = 40)
+end
 gsreg("x2 x1 y", data; ttest = true)
 println("Test 17 passed")
 gsreg("x2 x1 y", data; modelavg = true)

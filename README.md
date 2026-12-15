@@ -41,24 +41,24 @@ To run the simplest analysis just type:
 
 ```julia
 julia> using GlobalSearchRegression, DelimitedFiles
-julia> data, header = readdlm("path_to_your_data/your_data.csv", ',', header=true)
+julia> data = readdlm("path_to_your_data/your_data.csv", ',', header=true)
 ```
 
 and
 
 ```julia
-julia> gsreg("your_dependent_variable your_explanatory_variable_1 your_explanatory_variable_2 your_explanatory_variable_3 your_explanatory_variable_4", data; datanames=String.(vec(header)))
+julia> gsreg("your_dependent_variable your_explanatory_variable_1 your_explanatory_variable_2 your_explanatory_variable_3 your_explanatory_variable_4", data)
 ```
 
 or
 
 ```julia
-julia> gsreg("your_dependent_variable *", data; datanames=String.(vec(header)))
+julia> gsreg("your_dependent_variable *", data)
 ```
 
 It performs an Ordinary Least Squares - all subset regression (OLS-ASR) approach to choose the best model among 2<sup>n</sup>-1 alternatives (in terms of in-sample accuracy, using the Akaike information criterion, AIC), where:
 
-* DelimitedFiles is the Julia built-in package we use to read data from csv files (through its readdlm function). With header=true, readdlm returns the data and the first row (the variable names) separately; pass the names in the datanames option. Passing readdlm's result directly as the data does not work yet ([#6](https://github.com/ParallelGSReg/GlobalSearchRegression.jl/issues/6));
+* DelimitedFiles is the Julia built-in package we use to read data from csv files (through its readdlm function). With header=true, readdlm returns the data and the first row (the variable names) together, and gsreg takes that result as it is;
 * "path_to_your_data/your_data.csv" is a string that identifies your comma-separated database. It's assumed that your database first row is used to identify variable names;
 * gsreg is the GlobalSearchRegression function that estimates all-subset-regressions (e.g. all-possible covariate combinations). In its simplest form, it has two arguments separated by a comma;
 * The first gsreg argument is the general unrestricted model (GUM). It must be typed between double quotes. Its first string is the dependent variable name (csv-file names must be respected, remember that Julia is case sensitive). After that, you can include as many explanatory variables as you want. Alternative, you can replace covariates by wildcars as in the example above (e.g. *for all other variables in the csv-files, or qwert* for all other variables in the csv-file with names starting by "qwert"); and
@@ -110,7 +110,7 @@ GlobalSearchRegression advanced properties include almost all Stata-GSREG option
 * intercept::Union{Nothing, Bool}: by default the GUM includes an intercept as a fixed covariate (e.g. it's included in every model). Alternatively, users can erase it by selecting the intercept=false boolean option.
 * estimator::Union{Nothing, String}: can be either "ols" (the default) or "ols_fe". The latter performs the OLS estimator on the modified panel dataset obtained from applying the "within transformation" to the original data. panel_id and time options must be identified to use estimator="ols_fe", and estimator="ols_fe" is required whenever panel_id is identified.
 * fixedvars::Union{Nothing, Symbol, Vector{Symbol}}: if you have some interest variables that should remain ubiquitous, use this gsreg option to identify variables that will be used in all regressions (i.e. fixedvars = [:x1, :x2]). fixedvars cannot be also included in the equation.
-* outsample::Union{Nothing, Int}: it identifies how many observations will be left for forecasting purposes (e.g. outsample = 10 indicates that the last 10 observations will not be used in the OLS estimation, remaining available for out-of-sample accuracy calculations). In a panel data context, outsample observations will be identified on a panel_id basis (i.e. the last 10 observations of each panel group), and every group needs at least outsample + 2 observations. The in-sample must keep at least 20 observations plus one per variable. Known issue: without panel_id, the current version holds out one observation more than requested ([#15](https://github.com/ParallelGSReg/GlobalSearchRegression.jl/issues/15)).
+* outsample::Union{Nothing, Int}: it identifies how many observations will be left for forecasting purposes (e.g. outsample = 10 indicates that the last 10 observations will not be used in the OLS estimation, remaining available for out-of-sample accuracy calculations). In a panel data context, outsample observations will be identified on a panel_id basis (i.e. the last 10 observations of each panel group), and every group needs at least outsample + 2 observations. The in-sample must keep at least 20 observations plus one per variable. Known issue: outsample does not work with panel_id yet; it stops with a MethodError.
 * criteria::Union{Nothing, Symbol, Vector{Symbol}}: there are 8 different criteria (which must be included as symbols) to evaluate alternative models. For in-sample adjustment, user can choose one or many among the following: Adjusted R<sup>2</sup> (:r2adj), Bayesian information criteria (:bic), Akaike and Corrected Akaike information criteria (:aic and :aicc), Mallows's Cp statistic (:cp), Sum of squared errors (also known as Residual sum of squares, :sse) and the Root mean square error (:rmse). For out-of-sample accuracy, there is available the out-of-sample root mean square error (:rmseout), which requires the outsample option. The default is :aic, or :rmseout when outsample is set. Users are free to combine in-sample and out-of-sample information criteria, as well as many different in-sample criteria. For each alternative model, GlobalSearchRegression will calculate a composite ordering variable (the order column of the results) defined as the equally-weighted average of normalized (to guarantee equal weights) and harmonized (to ensure that higher values always identify better models) user's specified criteria. The best model is the one with the highest ordering variable. Mallows's Cp is computed once all models are estimated, because it uses the largest model's number of coefficients and the smallest RMSE among all models.
 * ttest::Union{Nothing, Bool}: by default there is no t-test (to resemble similar R packages), but users can activate it by using the boolean option ttest=true. Each model then also stores the standard error and the t statistic of every coefficient.
 * vce::Union{Nothing, String}: if ttest=true, you can also use available covariance corrections to improve ttest calculations. For cross-section and time series data, you can set vce="robust" to use the White correction. It is currently computed without a small-sample degrees-of-freedom adjustment (HC0); its comparison with Stata's vce(robust) is tracked in [#16](https://github.com/ParallelGSReg/GlobalSearchRegression.jl/issues/16). For panel data it is also available the option vce="cluster" to adjust for correlated errors within clusters (panel_id units).

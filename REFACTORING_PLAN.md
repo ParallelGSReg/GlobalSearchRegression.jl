@@ -56,8 +56,8 @@ Facts from `master` that shape the plan:
 | `src/utils.jl` holds 1,200 lines: parsing, validation, data preparation, kernels, tests and output | `src/utils.jl` | The new layout splits it |
 | Each model's columns are found by printing its index as a binary string | `get_selected_cols`, `src/utils.jl` | Allocates per model; bit operations do it without allocating |
 | `var(y)` is recomputed for every model | `r2 = 1 - var_er / var(depvar_data)`, `src/utils.jl` | A loop invariant to hoist |
-| The test suite has 2 `@test` plus Aqua; it checks that `gsreg` runs, not its results | `test/runtests.jl` | It cannot act as a correctness gate yet: Stage 0 builds one |
-| Known defects: the `readdlm` tuple is rejected (#6), `outsample` holds out one observation too many (#15), `vce = "robust"` is HC0 where Stata uses HC1 (#16, to confirm) | Issues | They are fixed in Stage 3, after the gate exists |
+| Beyond Aqua, the test suite checks results only for `outsample` without `panel_id` and for the `readdlm` input; everywhere else it checks that `gsreg` runs | `test/runtests.jl` | It cannot act as a correctness gate yet: Stage 0 builds one |
+| Known defects: `outsample` with `panel_id` stops with a `MethodError` (`in_sample_mask_func` types `id_count` as a vector), and correcting the type alone gives wrong coefficients, because `within_transformation` uses group means that include the held-out rows; `vce = "robust"` is HC0 where Stata uses HC1 (#16, to confirm). #6 and #15 are fixed | `src/utils.jl`, issues | They are fixed in Stage 3, after the gate exists |
 | The White test regresses e² on ŷ and ŷ² with an uncentered R² (Wooldridge's special form), not the full cross-product test of `estat imtest, white` | `GSPR_residual_tests`, `src/utils.jl` | The Stata reference must be the same special form; the uncentered R² needs checking |
 | Parallelism is `Distributed` + `SharedArrays`, chosen by the public `parallel` option | `src/core.jl` | Switching to threads is an API decision, not only a performance one |
 
@@ -139,9 +139,10 @@ coefficients are mapped back to the original scale before they are stored.
 
 ### Stage 3: fixes that change results
 
-One PR per issue, each a patch release with the change stated in the release notes: #15
-(`outsample`), #16 (HC1, if Stata confirms it), #6 (the `readdlm` tuple), and every
-`@test_broken` that Stage 0 found. The golden files are regenerated in the same PR, and the PR
+One PR per issue, each a patch release with the change stated in the release notes: `outsample`
+with `panel_id`, #16 (HC1, if Stata confirms it), and every `@test_broken` that Stage 0 found. #15
+(`outsample` without `panel_id`) and #6 (the `readdlm` tuple) were fixed ahead of the gate, with
+their own result tests (#17, #18). The golden files are regenerated in the same PR, and the PR
 shows the values before and after.
 
 ### Stage 4: new econometrics
@@ -332,7 +333,7 @@ The branch `bench-apple-silicon-fp16` changes `ols` in `src/utils.jl`. Before an
   matrix, not only the best model's AIC).
 - **The Float16 kernel accumulates in Float16** (`s = zero(T)` in the Gram loop), with the
   precision loss described in the Float16 audit.
-- **"41/41 unit tests pass"** does not match this repository, which has 2 `@test` plus Aqua; it
+- **"41/41 unit tests pass"** does not match this repository, which had 2 `@test` plus Aqua; it
   likely refers to the local development copy.
 
 ## 9. Decisions needed
@@ -369,5 +370,5 @@ The branch `bench-apple-silicon-fp16` changes `ols` in `src/utils.jl`. Before an
   section 7.
 - **Facts corrected against `master`:** the largest signatures take 28 and 29 positional
   arguments, not 34; the test suite
-  has 2 `@test`; the estimators are `ols` and `ols_fe` (`fe` and `re` do not exist yet); the
+  had 2 `@test`; the estimators are `ols` and `ols_fe` (`fe` and `re` do not exist yet); the
   panel tests are stored as `anovaftest` (the F statistic) and `bplmtest` (a p-value).

@@ -21,6 +21,10 @@ function gsreg(
     fixedvars::Union{Nothing, Symbol, Vector{Symbol}} = FIXED_VARIABLES_DEFAULT,
     vce::Union{Nothing, String} = VCE_DEFAULT,
 )
+    if isa(data, Tuple)
+        # readdlm(...; header = true) returns the names as a 1×k matrix of AbstractString
+        data = (data[1], Symbol.(vec(data[2])))
+    end
     if isa(equation, String)
         equation = equation_str_to_strarr(equation)
     end
