@@ -27,7 +27,7 @@ mutable struct GSRegResult
     datadiff               # Data in first differences for panel data tests
     panel_id_columndiff    # Panel ID column for first differences
     in_sample_mask         # In-sample mask
-    in_sample_maskdiff     # In-sample mask for first differences
+    has_lag                # Differences that follow the difference of the previous period
     unique_ids             # Unique IDs
     unique_times           # Unique times
     time_column            # Time column
@@ -64,7 +64,7 @@ mutable struct GSRegResult
             datadiff::Union{Nothing, Array{Float64, 2}, Array{Float32, 2}, Array{Float16, 2}},
             panel_id_columndiff::Union{Nothing, Array{Int}},
             in_sample_mask::BitVector,
-            in_sample_maskdiff::Union{Nothing, BitVector},
+            has_lag::Union{Nothing, BitVector},
             unique_ids::Union{Nothing, Array{Int}},
             unique_times::Union{Nothing, Array{Int}},
             time_column::Union{Nothing, Array{Int}},
@@ -90,6 +90,6 @@ mutable struct GSRegResult
             push!(datanames, :_cons)
         end
         header = get_result_header(expvars, fixedvars, ttest, residualtests, time, reported_criteria, modelavg, paneltests)
-        new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, data_pooled, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
+        new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, data_pooled, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
     end
 end

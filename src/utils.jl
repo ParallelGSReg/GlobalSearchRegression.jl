@@ -30,7 +30,7 @@ end
 """
 Aggregation of main estimation instructions for inner loop in core.gsreg_single_proc_result!() function V(1) : VCE_CLUSTER === NOTHING && VCE_ROBUST === NOTHING
 """
-@inline function GSPR_main_estimation_block(depvar_data, expvars_data, depvar_out, expvars_out, nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e, centered)
+@inline function GSPR_main_estimation_block(depvar_data, expvars_data, depvar_out, expvars_out, nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e, intercept)
     bstd, rmseout = nothing, nothing
     b, er, fact = ols(depvar_data, expvars_data, met)
     er = eltype(er) == Float16 ? Float32.(er) : er  # squares and sums of residuals overflow Float16
@@ -38,14 +38,15 @@ Aggregation of main estimation instructions for inner loop in core.gsreg_single_
     sse = sum(abs2 ∘ Float64, er)           # residual sum of squares
     var_er = var(er)						# variance of residuals
     rmse = sqrt(sse / nobs)                 # root mean squared error
-    ybar = centered ? sum(Float64, depvar_data) / nobs : 0.0
+    ybar = intercept || panel_id_column !== nothing ? sum(Float64, depvar_data) / nobs : 0.0
     r2 = 1 - sse / sum(y -> abs2(y - ybar), depvar_data) # R-squared; uncentered without a constant, as regress, noconstant
     if ttest
         if vce === nothing
             bstd = compute_beta_std(fact, met, sse, df_e, ncoef)
         elseif panel_id_column !== nothing
             # xtreg, fe: vce(robust) is vce(cluster panelvar)
-            bstd = compute_beta_std_cluster(expvars_data, er, panel_id_column, fact, met)
+            # and it counts the constant even if the model has none
+            bstd = compute_beta_std_cluster(expvars_data, er, panel_id_column, fact, met, !intercept)
         else
             bstd = compute_beta_std_robust(expvars_data, er, fact, met)
         end
@@ -62,7 +63,7 @@ end
 """
 Code for residual tests in inner loop in core.gsreg_single_proc_result!() function
 """
-function GSPR_residual_tests(residualtests, panel_id, cols, intercept, in_sample_maskdiff, datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count, panel_id_column,var_er, time)
+function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count, panel_id_column,var_er, time)
     jbtest, wtest, panelwtest, bgtest, wootest = nothing, nothing, nothing, nothing, nothing
     if residualtests !== nothing && residualtests
         # Normality test
@@ -137,27 +138,18 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, in_sample
             else
                 colsdiff = cols
             end
-            depvar_datadiff = @view(datadiff[in_sample_maskdiff, 1])
-            expvars_datadiff = @view(datadiff[in_sample_maskdiff, colsdiff])
-            wooer = ols_small(depvar_datadiff, expvars_datadiff, met)
-            lagwooer = [zero(eltype(wooer)); wooer[1:end-1]]
-            change_indices = vcat(1, findall(diff(panel_id_columndiff) .!= 0) .+ 1)
-            mask = trues(length(lagwooer))
-            mask[change_indices] .= false
-            lagwooer = @view(lagwooer[mask])
-            wooer = @view(wooer[mask])
-            panel_id_columndiff = @view(panel_id_columndiff[mask])
-            lagwooer = reshape(lagwooer, :, 1)  # Reshape to a column vector (matrix with one column)
-            β_hat, wooer_new, fact = ols(wooer, lagwooer, met)
-            β_hat_lag = β_hat[1]
-            #sse = sum(wooer_new .^ 2)
-            df1 = 1
-            df2 = length(unique(panel_id_columndiff)) - df1
-            se_β_hat =  compute_beta_std_cluster(lagwooer, wooer_new, panel_id_columndiff, fact, met)
-            se_β_hat_lag = se_β_hat[1]
-            wald_stat_wool = ((β_hat_lag + 0.5) / se_β_hat_lag)^2
-            F_stat_Wool = wald_stat_wool / df1  # df1 = 1 for single coefficient test
-            wootest = 1 - cdf(FDist(df1, df2), F_stat_Wool)
+            wooer = ols_small(datadiff[:, 1], datadiff[:, colsdiff], met)
+            lagwooer = reshape(wooer[findall(has_lag) .- 1], :, 1)
+            wooer = wooer[has_lag]
+            clusters = panel_id_columndiff[has_lag]
+            df2 = length(unique(clusters)) - 1
+            if df2 > 0
+                β_hat, wooer_new, fact = ols(wooer, lagwooer, met)
+                se_β_hat = compute_beta_std_cluster(lagwooer, wooer_new, clusters, fact, met)
+                wootest = ccdf(FDist(1, df2), ((β_hat[1] + 0.5) / se_β_hat[1])^2)
+            else
+                wootest = NaN  # no two panels have three consecutive periods
+            end
         end
     end
     return jbtest, wtest, panelwtest, bgtest, wootest
@@ -173,6 +165,7 @@ function GSPR_panel_tests(paneltests, data_pooled, id_count, sse, nobs, df_e, co
         anovastatistic = ((sum(abs2, er_pooled) - sse) / (id_count - 1)) / (sse / df_e)
 
         # Compute Breusch-Pagan Lagrange Multiplier (LM) test for cross-sectional independence (based on Stata xttest2 package)
+        time_column = time_column[in_sample_mask]
         n_times = length(unique_times)
         n_groups = length(unique_ids)
         time_dict = Dict(t => i for (i, t) in enumerate(unique_times))
@@ -530,7 +523,7 @@ end
 end
 
 # Stata's vce(cluster): (X'X)^-1 (sum_g X_g'u_g u_g'X_g) (X'X)^-1 with the G/(G-1) * (N-1)/(N-K) adjustment
-@inline function clustered_covariance(X::AbstractMatrix, residuals, panel_id_column, factor_object, met)
+@inline function clustered_covariance(X::AbstractMatrix, residuals, panel_id_column, factor_object, met, absorbed_constant = 0)
     nobs, nvars = size(X)
     clusters = unique(panel_id_column)
     cluster_count = length(clusters)
@@ -541,14 +534,14 @@ end
         sandwich_middle += score * score'
     end
     bread_mat = bread(factor_object, met)
-    adjustment = cluster_count / (cluster_count - 1) * (nobs - 1) / (nobs - nvars)
+    adjustment = cluster_count / (cluster_count - 1) * (nobs - 1) / (nobs - nvars - absorbed_constant)
     clustered_cov = bread_mat * sandwich_middle * bread_mat * adjustment
     return (clustered_cov + clustered_cov') / 2
 end
 
 # Function to compute clustered standard errors
-@inline function compute_beta_std_cluster(X_matrix, residuals, panel_id_column, factor_object, met)
-    clustered_cov = clustered_covariance(X_matrix, residuals, panel_id_column, factor_object, met)
+@inline function compute_beta_std_cluster(X_matrix, residuals, panel_id_column, factor_object, met, absorbed_constant = 0)
+    clustered_cov = clustered_covariance(X_matrix, residuals, panel_id_column, factor_object, met, absorbed_constant)
     clustered_variances = diag(clustered_cov)
     bstd = sqrt.(clustered_variances)
     return bstd
@@ -639,18 +632,6 @@ function datanames_strarr_to_symarr!(datanames::Union{Vector{String}, Vector{Sym
 end
 
 """
-Gets DataFrame or Array from Tuple if is needed.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array, Tuple}`: a DataFrame or an Array or a Tuple of a DataFrame or an Array.
-"""
-function convert_if_is_tuple_to_array(data::Union{DataFrames.DataFrame, Array, Tuple})
-	if isa(data, Tuple)
-		data = data[1]
-	end
-	return data
-end
-
-"""
 Sorts data based on time variable.
 # Arguments
 - `data::Union{DataFrames.DataFrame, Array}`: a DataFrame or an Array.
@@ -659,7 +640,7 @@ Sorts data based on time variable.
 """
 function sort_data_by_time(data::Union{DataFrames.DataFrame, Array}, time::Symbol, datanames::Vector{Symbol})
 	if isa(data, DataFrames.DataFrame)
-		sort!(data, time)
+		data = sort(data, time)
 	elseif isa(data, Array)
 		pos = findfirst(isequal(time), datanames)
 		data = gsregsortrows(data, [pos])
@@ -677,7 +658,7 @@ Sorts data based on panel_id and time variables.
 """
 function sort_data_by_panel_and_time(data::Union{DataFrames.DataFrame, Array}, panel_id::Symbol, time::Symbol, datanames::Vector{Symbol})
     if isa(data, DataFrames.DataFrame)
-        sort!(data, [panel_id, time])
+        data = sort(data, [panel_id, time])
     elseif isa(data, Array)
         panel_pos = findfirst(isequal(panel_id), datanames)
         time_pos = findfirst(isequal(time), datanames)
@@ -722,102 +703,74 @@ function gsregsortrows(B::AbstractMatrix, cols::Array; kws...)
 	return B
 end
 
+"The values of one variable of a DataFrame or a matrix."
+data_column(data::DataFrames.DataFrame, name, datanames) = data[!, name]
+data_column(data::AbstractMatrix, name, datanames) = @view data[:, get_data_column_pos(name, datanames)]
+
+"A missing value, or the empty string that `readdlm` returns for a blank cell."
+is_empty_value(value) = ismissing(value) || value == ""
+
 """
-Removes columns and keeps only selected variables ones.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array}`: a DataFrame or an Array.
-- `depvar::Symbol`: the dependent variable.
-- `expvars::Vector{Symbol}`: the explanatory variables.
-- `datanames::Vector{Symbol}`: an array of stings and/or symbols.
+Returns the selected variables as a matrix, in the order of `vars`, and the columns `keys` as they are,
+without the rows that have an empty value in any of them.
 """
-function filter_data_valid_columns(data::Union{DataFrames.DataFrame, Array}, depvar::Symbol, expvars::Vector{Symbol}, datanames::Vector{Symbol}, panel_id::Union{Nothing, Symbol}, time::Union{Nothing, Symbol}, fixedvars::Union{Nothing, Vector{Symbol}})
-    vars = panel_id === nothing ? vcat([depvar], expvars) : vcat([panel_id, time, depvar], expvars)
-    vars = fixedvars !== nothing ? vcat(vars, fixedvars) : vars
-    if isa(data, DataFrames.DataFrame)
-        data = data[:, vars]
-    elseif isa(data, Array)
-        columns = []
-        for var in vars
-            append!(columns, get_data_column_pos(var, datanames))
-        end
-        data = data[:, columns]
+function select_complete_data(data, vars, keys, datanames)
+    columns = [data_column(data, name, datanames) for name in [vars; keys]]
+    complete = trues(size(data, 1))
+    for column in columns
+        complete .&= .!is_empty_value.(column)
     end
-    return data
-end
-
-
-"""
-Split data into two parts: one without the panel_id column and the other with only the panel_id column.
-Assumes that the first column is the panel_id column if panel_id_sym is not nothing.
-"""
-function split_data(data::Union{DataFrames.DataFrame, Array})
-    panel_id_column = collect(Int,data[:, 1])
-    time_column = collect(Int,data[:, 2])
-    data_without_panel_id_nor_time = data[:, 3:end]
-    return data_without_panel_id_nor_time, panel_id_column, time_column
-end
-
-"""
-Removes rows that has empty values.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array}`: a DataFrame or an Array.
-"""
-function filter_rows_with_empty_values(data::Union{DataFrames.DataFrame, Array})
-	if isa(data, DataFrames.DataFrame)
-		data = data[completecases(data), :]
-	else
-		@inbounds @simd for i in axes(data, 2)
-            data = data[.!ismissing.(data[:, i]) .& (data[:, i] .!= ""), :]
-		end
+    selected = Matrix{Float64}(undef, count(complete), length(vars))
+    for i in eachindex(vars)
+        selected[:, i] = columns[i][complete]
     end
-	return data
+    return selected, [columns[i][complete] for i in length(vars)+1:length(columns)]
+end
+
+"Numbers the panels 1, 2, ... in the order of the data, whatever their identifiers are."
+function number_panels(ids)
+    unique_ids = unique(ids)
+    return Vector{Int}(indexin(ids, unique_ids)), collect(1:length(unique_ids))
+end
+
+"Periods as integers: integer times as they are, and anything else (dates, text) by its rank."
+function number_periods(times)
+    all(t -> t isa Real && isinteger(t), times) && return Vector{Int}(times)
+    return Vector{Int}(indexin(times, sort(unique(times))))
+end
+
+"The time between consecutive observations: the shortest step within a panel."
+function period_length(ids, times)
+    steps = [times[i] - times[i-1] for i in 2:length(times) if ids[i] == ids[i-1]]
+    return isempty(steps) ? 1 : minimum(steps)
 end
 
 """
-Converts DataFrame data to Matrix if is needed.
-# Arguments
-- `data::Union{DataFrames.DataFrame, Array}`: a DataFrame or an Array.
+Applies the within transformation of the fixed-effects estimator: subtracts the mean of each panel and,
+if the model has an intercept, adds the overall mean. The means are those of the in-sample rows, so the
+residual of a held-out row is its error when predicted with the estimated fixed effect of its panel.
 """
-function convert_if_is_dataframe_to_array(data::Union{DataFrames.DataFrame, Array})
-	if isa(data, DataFrames.DataFrame)
-		data = Matrix{Float64}(data)
-	end
-	return data
-end
-
-"""
-function within_transformation(data, depvar, expvars, panel_id)
-
-Applies the within transformation to the dataset for fixed effects estimation.
-
-# Arguments
-- `data`: The dataset (Array).
-- `depvar`: The dependent variable (String).
-- `expvars`: The explanatory variables (Array of Strings).
-- `panel_id`: The panel identifier variable (String).
-
-# Returns
-- Transformed dataset (Array).
-"""
-function within_transformation(data::Matrix{Float64}, panel_id_column::Vector{Int}, unique_ids::Vector{Int})
+function within_transformation(data::Matrix{Float64}, panel_id_column::Vector{Int}, unique_ids::Vector{Int}, in_sample_mask, intercept)
     transformed_data = similar(data)
-    overall_means = mean(data, dims=1)
+    overall_means = intercept ? mean(data[in_sample_mask, :], dims=1) : zeros(1, size(data, 2))
     for id in unique_ids
-        rows = findall(x -> x == id, panel_id_column)
-        group_means = mean(data[rows, :], dims=1)
+        rows = findall(==(id), panel_id_column)
+        group_means = mean(data[filter(i -> in_sample_mask[i], rows), :], dims=1)
         transformed_data[rows, :] .= data[rows, :] .- group_means .+ overall_means
     end
     return transformed_data
 end
 
-function firstdiff_transformation(data::Matrix{Float64}, panel_id_column::Vector{Int})
-    diff_data = diff(data, dims=1)
-    change_indices = findall(diff(panel_id_column) .!= 0)
-    mask = trues(size(diff_data, 1))
-    mask[change_indices] .= false
-    transformed_data = diff_data[mask, :]
-    transformed_panel_id_column = panel_id_column[2:end][mask]
-    return transformed_data, transformed_panel_id_column
+"""
+First differences between consecutive periods of the same panel. Also returns the panel of each
+difference, and whether the previous row is the difference of the previous period, its lag.
+"""
+function firstdiff_transformation(data::Matrix{Float64}, panel_id_column::Vector{Int}, time_column::Vector{Int})
+    step = period_length(panel_id_column, time_column)
+    follows(i, j) = panel_id_column[i] == panel_id_column[j] && time_column[i] - time_column[j] == step
+    rows = [i for i in 2:size(data, 1) if follows(i, i - 1)]
+    has_lag = BitVector([k > 1 && rows[k] - 1 == rows[k-1] for k in eachindex(rows)])
+    return data[rows, :] .- data[rows .- 1, :], panel_id_column[rows], has_lag
 end
 
 
@@ -988,13 +941,14 @@ function all_ids_have_at_least_outsample(panel_id_column, outsample, id_count)::
 end
 
 # Function to get in-sample and out-sample data using boolean masks
-function in_sample_mask_func(panel_id_column::Union{Nothing, Vector{Int}}, id_count::Union{Nothing, Vector{Int}}, outsample::Int, nobsmask::Int)::BitVector
+function in_sample_mask_func(panel_id_column::Union{Nothing, Vector{Int}}, id_count::Union{Nothing, Int}, outsample::Int, nobsmask::Int)::BitVector
     bool_vector = trues(nobsmask)
+    outsample == OUTSAMPLE_DEFAULT && return bool_vector
     if panel_id_column === nothing
         bool_vector[end-outsample+1:end] .= false
         return bool_vector
     elseif !all_ids_have_at_least_outsample(panel_id_column, outsample, id_count)
-        error("Not all ids have at least $(outsample + 2) observations.")
+        error(OUTSAMPLE_PANEL_HIGHER_VALUE)
     end
     current_id = panel_id_column[end]
     count = 0
@@ -1072,7 +1026,7 @@ function validate_parameters(estimator, equation, panel_id, data, datanames, tim
     end
 end
 
-function preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars)
+function preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars, intercept)
     panel_id_column=nothing
     panel_id_columndiff=nothing
     id_count=nothing
@@ -1081,46 +1035,34 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
     unique_ids=nothing
     unique_times=nothing
     time_column=nothing
-    if  panel_id !== nothing
-        panel_id = Symbol(panel_id)
-        time = Symbol(time)
-        data = sort_data_by_panel_and_time(data, panel_id, time, datanames)
-    else
-        if  time !== nothing
-            time = Symbol(time)
-            data = sort_data_by_time(data, time, datanames)
-        end
-    end
-    data = filter_data_valid_columns(data, depvar, expvars, datanames, panel_id, time, fixedvars)
-    data = filter_rows_with_empty_values(data)
-    data = convert_if_is_dataframe_to_array(data)
-    in_sample_maskdiff=nothing
+    has_lag=nothing
     if panel_id !== nothing
-        data, panel_id_column, time_column = split_data(data)
-        unique_ids = unique(panel_id_column)
-        unique_times = unique(time_column)
+        data = sort_data_by_panel_and_time(data, panel_id, time, datanames)
+    elseif time !== nothing
+        data = sort_data_by_time(data, time, datanames)
+    end
+    vars = [depvar; expvars; something(fixedvars, Symbol[])]
+    data, keys = select_complete_data(data, vars, panel_id === nothing ? Symbol[] : [panel_id, time], datanames)
+    if panel_id !== nothing
+        panel_id_column, unique_ids = number_panels(keys[1])
+        time_column = number_periods(keys[2])
         id_count = length(unique_ids)
-        if paneltests !== nothing && paneltests
+        unique_times = unique(time_column)
+    end
+    in_sample_mask = in_sample_mask_func(panel_id_column, id_count, outsample, size(data, 1))
+    if panel_id !== nothing
+        tests = something(paneltests, false) || something(residualtests, false)
+        if tests && !allunique(zip(panel_id_column, time_column))
+            error(REPEATED_TIME_IN_PANEL)
+        end
+        if something(paneltests, false)
             data_pooled = [data ones(size(data, 1))]
         end
-        if residualtests !==nothing && residualtests
-            datadiff, panel_id_columndiff = firstdiff_transformation(data, panel_id_column)
-            in_sample_maskdiff = trues(size(datadiff, 1))
+        if something(residualtests, false)
+            datadiff, panel_id_columndiff, has_lag = firstdiff_transformation(
+                data[in_sample_mask, :], panel_id_column[in_sample_mask], time_column[in_sample_mask])
         end
-        data = within_transformation(data, panel_id_column, unique_ids)
-    end
-    in_sample_mask = trues(size(data, 1))
-    if outsample != OUTSAMPLE_DEFAULT
-        if panel_id === nothing
-            in_sample_mask = in_sample_mask_func(nothing, nothing, outsample, size(data, 1))
-        else
-            if paneltests !== nothing && paneltests
-                in_sample_mask = in_sample_mask_func(panel_id_column, id_count, outsample, size(data, 1))
-                in_sample_maskdiff = in_sample_mask_func(panel_id_columndiff, id_count, outsample, size(datadiff, 1))
-            else
-                in_sample_mask = in_sample_mask_func(panel_id_column, id_count, outsample, size(data, 1))
-            end
-        end
+        data = within_transformation(data, panel_id_column, unique_ids, in_sample_mask, intercept)
     end
     fixedvars_colnum=nothing
     if fixedvars !== nothing
@@ -1131,7 +1073,7 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
             push!(fixedvars_colnum, i)
         end
     end
-    return data, datadiff, panel_id_column, panel_id_columndiff , id_count, data_pooled, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars_colnum
+    return data, datadiff, panel_id_column, panel_id_columndiff , id_count, data_pooled, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars_colnum
 end
 
 function finalize_data(data, equation, datanames, expvars)

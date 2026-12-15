@@ -51,7 +51,7 @@ function gsreg(
         end
     end
     validate_parameters(estimator, equation, panel_id, data, datanames, time, criteria, outsample, parallel, paneltests, expvars, fixedvars, vce)
-    data, datadiff, panel_id_column, panel_id_columndiff, id_count, data_pooled, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars_colnum = preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars)
+    data, datadiff, panel_id_column, panel_id_columndiff, id_count, data_pooled, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars_colnum = preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars, intercept)
     finalize_data(data, equation, datanames, expvars)
     criteria = select_criteria(criteria, outsample)
     datatype = select_datatype(method)
@@ -93,7 +93,7 @@ function gsreg(
         datadiff=datadiff,
         panel_id_columndiff=panel_id_columndiff,
         in_sample_mask=in_sample_mask,
-        in_sample_maskdiff=in_sample_maskdiff,
+        has_lag=has_lag,
         unique_ids=unique_ids,
         unique_times=unique_times,
         time_column=time_column,

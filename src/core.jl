@@ -26,7 +26,7 @@ function gsreg(
     datadiff = nothing,
     panel_id_columndiff = nothing,
     in_sample_mask=nothing,
-    in_sample_maskdiff=nothing,
+    has_lag=nothing,
     unique_ids=nothing,
     unique_times=nothing,
     time_column=nothing,
@@ -62,7 +62,7 @@ function gsreg(
         datadiff,
         panel_id_columndiff,
         in_sample_mask,
-        in_sample_maskdiff,
+        has_lag,
         unique_ids,
         unique_times,
         time_column,
@@ -103,7 +103,7 @@ end
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -125,12 +125,12 @@ end
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
-                                        intercept || panel_id !== nothing
+                                        intercept
                                         )
 
     jbtest, wtest, panelwtest,
     bgtest, wootest                 =   @inline GSPR_residual_tests(
-                                        residualtests, panel_id, cols, intercept, in_sample_maskdiff,
+                                        residualtests, panel_id, cols, intercept, has_lag,
                                         datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count,
                                         panel_id_column,var_er, time
                                         )
@@ -172,7 +172,7 @@ end
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -194,7 +194,7 @@ end
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
-                                        intercept || panel_id !== nothing
+                                        intercept
                                         )
 
     jbtest, wtest, panelwtest,
@@ -237,7 +237,7 @@ end
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -259,12 +259,12 @@ end
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
-                                        intercept || panel_id !== nothing
+                                        intercept
                                         )
 
     jbtest, wtest, panelwtest,
     bgtest, wootest                 =   @inline GSPR_residual_tests(
-                                        residualtests, panel_id, cols, intercept, in_sample_maskdiff,
+                                        residualtests, panel_id, cols, intercept, has_lag,
                                         datadiff, panel_id_columndiff, er, expvars_data, b, er2, met, nobs, id_count,
                                         panel_id_column,var_er, time
                                         )
@@ -303,7 +303,7 @@ end
     datadiff,
     panel_id_columndiff,
     in_sample_mask,
-    in_sample_maskdiff,
+    has_lag,
     unique_ids,
     unique_times,
     time_column,
@@ -325,7 +325,7 @@ end
     r2, bstd, rmseout               =   @inline GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
-                                        intercept || panel_id !== nothing
+                                        intercept
                                         )
 
     jbtest, wtest, panelwtest,
@@ -386,7 +386,7 @@ function proc!(result::GSRegResult)
                 result.datadiff,
                 result.panel_id_columndiff,
                 result.in_sample_mask,
-                result.in_sample_maskdiff,
+                result.has_lag,
                 result.unique_ids,
                 result.unique_times,
                 result.time_column,
@@ -429,7 +429,7 @@ function proc!(result::GSRegResult)
                     result.datadiff,
                     result.panel_id_columndiff,
                     result.in_sample_mask,
-                    result.in_sample_maskdiff,
+                    result.has_lag,
                     result.unique_ids,
                     result.unique_times,
                     result.time_column,
@@ -468,7 +468,7 @@ function proc!(result::GSRegResult)
                     result.datadiff,
                     result.panel_id_columndiff,
                     result.in_sample_mask,
-                    result.in_sample_maskdiff,
+                    result.has_lag,
                     result.unique_ids,
                     result.unique_times,
                     result.time_column,

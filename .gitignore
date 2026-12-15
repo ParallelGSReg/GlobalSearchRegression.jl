@@ -9,7 +9,8 @@ Manifest.toml
 Manifest-v*.toml
 
 # Files the test suite writes into test/
-test/data
+test/data/*
+!test/data/*.jl
 !test/data/5x10*
 !test/data/20x100.csv
 test/*.csv

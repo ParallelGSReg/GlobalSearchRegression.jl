@@ -52,12 +52,11 @@ Facts from `master` that shape the plan:
 | Fact | Where | Consequence |
 |------|-------|-------------|
 | The engine's inner function takes 28 positional arguments | `gsreg_single_proc_result!`, `src/core.jl` | Any new option touches every call site; the structs of [section 5](#5-target-structure) fix it |
-| `GSPR_store_results!` takes 29 positional arguments and exists in four copies, one per combination of `residualtests` and `paneltests` being `Nothing` or `Bool` | `src/utils.jl` | Outer dispatch with `Val` collapses them into one |
+| `GSPR_store_results!` takes 31 positional arguments and exists in four copies, one per combination of `residualtests` and `paneltests` being `Nothing` or `Bool` | `src/utils.jl` | Outer dispatch with `Val` collapses them into one |
 | `src/utils.jl` holds 1,200 lines: parsing, validation, data preparation, kernels, tests and output | `src/utils.jl` | The new layout splits it |
 | Each model's columns are found by printing its index as a binary string | `get_selected_cols`, `src/utils.jl` | Allocates per model; bit operations do it without allocating |
-| `var(y)` is recomputed for every model | `r2 = 1 - var_er / var(depvar_data)`, `src/utils.jl` | A loop invariant to hoist |
-| Beyond Aqua, the test suite checks results only for `outsample` without `panel_id` and for the `readdlm` input; everywhere else it checks that `gsreg` runs | `test/runtests.jl` | It cannot act as a correctness gate yet: Stage 0 builds one |
-| Known defects: `outsample` with `panel_id` stops with a `MethodError` (`in_sample_mask_func` types `id_count` as a vector), and correcting the type alone gives wrong coefficients, because `within_transformation` uses group means that include the held-out rows. #6, #15 and #16 are fixed | `src/utils.jl`, issues | They are fixed in Stage 3, after the gate exists |
+| The total sum of squares of y is recomputed for every model | `GSPR_main_estimation_block`, `src/utils.jl` | A loop invariant to hoist |
+| The result tests cover the statistics one by one, on small datasets; they do not compare whole results across configurations | `test/runtests.jl` | It cannot act as a correctness gate yet: Stage 0 builds one |
 | The White test regresses e² on ŷ and ŷ² (Wooldridge's special form), not the full cross-product test of `estat imtest, white` | `GSPR_residual_tests`, `src/utils.jl` | The Stata reference must be the same special form |
 | Parallelism is `Distributed` + `SharedArrays`, chosen by the public `parallel` option | `src/core.jl` | Switching to threads is an API decision, not only a performance one |
 
@@ -139,10 +138,10 @@ coefficients are mapped back to the original scale before they are stored.
 
 ### Stage 3: fixes that change results
 
-One PR per issue, each a patch release with the change stated in the release notes: `outsample`
-with `panel_id`, and every `@test_broken` that Stage 0 found. #15
-(`outsample` without `panel_id`) and #6 (the `readdlm` tuple) were fixed ahead of the gate, with
-their own result tests (#17, #18). The golden files are regenerated in the same PR, and the PR
+The defects that the bug audit of December 2026 found were fixed ahead of the gate, each with result
+tests against published Stata output or the textbook formula (`test/reference/`). What is left for
+this stage is every `@test_broken` that Stage 0 finds: one PR per issue, each a patch release with
+the change stated in the release notes. The golden files are regenerated in the same PR, and the PR
 shows the values before and after.
 
 ### Stage 4: new econometrics

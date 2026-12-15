@@ -31,3 +31,5 @@ INVALID_VCE = "Invalid VCE. It must be \"robust\" or \"cluster\", but \"cluster\
 CLUSTER_WITHOUT_PANEL_ID = "vce = \"cluster\" is only available for panel data. Identify the panel_id variable"
 INVALID_CRITERIA = "Invalid criteria. They must be among :r2adj, :bic, :aic, :aicc, :cp, :rmse, :rmseout and :sse"
 NON_FINITE_CRITERION = "A selected criterion is not finite for some models: the fit is perfect, or the data overflows the precision of the method (try a _32 or _64 method)"
+OUTSAMPLE_PANEL_HIGHER_VALUE = "outsample parameter is too high: every panel needs at least outsample + 2 observations"
+REPEATED_TIME_IN_PANEL = "repeated time values within a panel: residualtests and paneltests need one observation per panel and period"

@@ -94,9 +94,9 @@ knows its target.
 |-------|----------|
 | `GlobalSearchRegression.jl`: the `*_DEFAULT`, `AVAILABLE_*` and `AVAILABLE_CRITERIA` definitions | `constants.jl` (as `const`) |
 | `gsreg_result.jl`: `GSRegResult` | `types.jl`, with typed fields |
-| `utils.jl`: `preprocess_data`, `filter_data_valid_columns`, `filter_rows_with_empty_values`, `convert_if_is_*`, `finalize_data`, `sort_data_by_*`, `gsregsortrows`, `get_data_column_pos` | `data/prepare.jl` |
-| `utils.jl`: `in_sample_mask_func`, `all_ids_have_at_least_outsample`, `split_data` | `data/samples.jl` |
-| `utils.jl`: `within_transformation`, `firstdiff_transformation`, `aggregate_sums_counts`, `extract_last_observation` | `data/panel.jl` |
+| `utils.jl`: `preprocess_data`, `data_column`, `select_complete_data`, `finalize_data`, `sort_data_by_*`, `gsregsortrows`, `get_data_column_pos` | `data/prepare.jl` |
+| `utils.jl`: `in_sample_mask_func`, `all_ids_have_at_least_outsample` | `data/samples.jl` |
+| `utils.jl`: `within_transformation`, `firstdiff_transformation`, `number_panels`, `number_periods`, `period_length`, `aggregate_sums_counts`, `extract_last_observation` | `data/panel.jl` |
 | `utils.jl`: `ols`, `ols_small`, `bread` | `estimators/factorizations.jl` |
 | `utils.jl`: `GSPR_main_estimation_block` | `estimators/ols.jl` |
 | `utils.jl`: `compute_beta_std*`, `robust_covariance`, `clustered_covariance` | `estimators/vce.jl` |
