@@ -179,13 +179,13 @@ src/
 ├── strings.jl                  Every user-facing error message
 ├── types.jl                    SearchConfig, PanelContext, GSRegResult
 ├── data/
-│   ├── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 │   ├── samples.jl              In-sample and out-of-sample masks
-│   └── panel.jl                Group ranges, within and first-difference transforms, SSB
+│   ├── panel.jl                Group ranges, within and first-difference transforms, SSB
+│   └── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 ├── estimators/
 │   ├── factorizations.jl       The qr, cho and svd kernels per precision, small-k kernels
-│   ├── ols.jl                  One model: ols and ols_fe
 │   ├── vce.jl                  Homoskedastic, robust and cluster covariance
+│   ├── ols.jl                  One model: ols and ols_fe
 │   └── fgls.jl                 Random effects (Stage 4)
 ├── diagnostics/
 │   ├── residual_tests.jl       Jarque-Bera, White, Breusch-Godfrey, xttest3, xtserial
@@ -239,7 +239,7 @@ benchmark/
 | New `output/layout.jl` | The order and names of the results columns are the CSV contract (guardrail 1); today they are spread across `get_result_header` and `get_data_position` |
 | `display/` becomes `output/` | It also writes files, not only displays |
 | `constants.jl` leaves the module root | The root file stays a table of contents |
-| The list is in dependency order, with `output/` before `selection/` and `search/`, and `interface/` last | `selection/` and `search/` write rows through `output/layout.jl`'s header, and `interface/` calls everything; a one-way order keeps the folders from tangling |
+| The list is in dependency order, with `output/` before `selection/` and `search/`, and `interface/` last; inside a folder too (`prepare.jl` after `samples.jl` and `panel.jl`, `ols.jl` after `vce.jl`) | `selection/` and `search/` write rows through `output/layout.jl`'s header, `preprocess_data` calls the masks and transforms, a model's estimate computes its covariance, and `interface/` calls everything; a one-way order keeps the folders from tangling |
 | `panel.jl` sits in `data/`, not in `estimators/` | `ols_fe` and the future random-effects estimator share the transforms, and so do the panel tests |
 | `test/` mirrors `src/`, plus `reference/` | A change to a source file points to its test file; reference values live next to the code that produces them |
 | `benchmark/` gets its own `Project.toml` | Benchmark tools must not become dependencies of the package (guardrail 7) |

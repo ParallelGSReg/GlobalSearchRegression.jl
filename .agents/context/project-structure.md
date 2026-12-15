@@ -4,7 +4,7 @@ description: The architecture of GlobalSearchRegression.jl (target layout, where
 
 # Project structure & conventions
 
-The package is moving from five flat files to the layout below, as decided in section 5 of
+The package is moving from six flat files to the layout below, as decided in section 5 of
 [`REFACTORING_PLAN.md`](../../REFACTORING_PLAN.md) ([guardrail 10](../rules/architecture-guardrails.md)).
 **This layout is binding for new code** from now on; the existing code moves into it in the
 Stage 1 refactor PRs. The tooling, hooks and workflows are described in the
@@ -26,7 +26,7 @@ docs/
 Reproducibility/            The code and data behind the published comparison tables (frozen, guardrail 8)
 paper/                      The JuliaCon 2019 proceedings paper (frozen, guardrail 8)
 tooling/                    The repo's own scripts (Python, stdlib only): sync_agents.py,
-                            check_commit_msg.py
+                            check_docs.py, check_commit_msg.py
 .agents/                    Agent skills, rules and context (the one authored copy)
 .claude/                    Claude Code settings and the generated skill pointers
 .github/                    Workflows, PR and issue templates, CODEOWNERS, Dependabot
@@ -46,13 +46,13 @@ src/
 ├── strings.jl                  Every user-facing error message (guardrail 6)
 ├── types.jl                    SearchConfig, PanelContext, GSRegResult
 ├── data/
-│   ├── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 │   ├── samples.jl              In-sample and out-of-sample masks
-│   └── panel.jl                Group ranges, within and first-difference transforms, SSB, group sums
+│   ├── panel.jl                Group ranges, within and first-difference transforms, SSB, group sums
+│   └── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 ├── estimators/
 │   ├── factorizations.jl       The qr, cho and svd kernels per precision (method's promise)
-│   ├── ols.jl                  Estimating one model: coefficients, residuals, SSE, R², rmseout
 │   ├── vce.jl                  Homoskedastic, robust and cluster covariance
+│   ├── ols.jl                  Estimating one model: coefficients, residuals, SSE, R², rmseout
 │   └── fgls.jl                 Random effects (Stage 4 of the plan)
 ├── diagnostics/
 │   ├── residual_tests.jl       Jarque-Bera, White, Breusch-Godfrey, xttest3, xtserial
@@ -74,17 +74,21 @@ src/
     └── gsreg.jl                The public gsreg methods: build SearchConfig, run, export
 ```
 
-Dependencies go one way, up this list: a file may call what is included before it, never what
-comes after. `output/layout.jl` comes early because `selection/` and `search/` write rows through
-its header; `interface/` comes last because it calls everything (it validates, prepares the data,
-runs the search and exports); nothing calls `interface/`. Julia itself only needs types and
-constants defined before use; the one-way rule is a design rule, and a piece of code that seems
-to need the other direction belongs in a different folder.
+Dependencies go one way, up this list: a file may call what is included before it, never what comes
+after. Inside a folder the order holds too: `data/prepare.jl` comes after `samples.jl` and
+`panel.jl` because `preprocess_data` calls their masks and transforms, and `estimators/ols.jl`
+comes after `vce.jl` because estimating a model computes its covariance. `output/layout.jl` comes
+early because `selection/` and `search/` write rows through its header; `interface/` comes last
+because it calls everything (it validates, prepares the data, runs the search and exports); nothing
+calls `interface/`. Julia itself only needs types and constants defined before use; the one-way
+rule is a design rule, and a piece of code that seems to need the other direction belongs in a
+different folder.
 
 ## Where today's code goes
 
-Until Stage 1 moves it, the code lives in the five files of `master`. This table says where each
-piece belongs, so a change knows its future home and a move knows its target.
+Until Stage 1 moves it, the code lives in the six files of `master`; `strings.jl` keeps its name
+and place. This table says where each piece belongs, so a change knows its future home and a move
+knows its target.
 
 | Today | Moves to |
 |-------|----------|
@@ -107,7 +111,7 @@ piece belongs, so a change knows its future home and a move knows its target.
 | `core.jl`: `gsreg_single_proc_result!`; `utils.jl`: `GSPR_data_preparation`, `GSPR_store_results!` (one copy) | `search/kernel.jl` |
 | `core.jl`: `gsreg_proc_result!`, the partition and best-model search of `proc!` | `search/parallel.jl` |
 | `utils.jl`: `equation_str_to_strarr`, `equation_strarr_to_symarr`, `get_datanames`, `datanames_strarr_to_symarr!` | `interface/equation.jl` |
-| `utils.jl`: `validate_parameters`, `select_criteria`, `select_datatype` | `interface/validation.jl` |
+| `utils.jl`: `validate_parameters`, `in_vector`, `select_criteria`, `select_datatype` | `interface/validation.jl` |
 | `interface.jl`: `gsreg(equation, data; ...)`; `core.jl`: `gsreg(depvar, expvars, data; ...)` | `interface/gsreg.jl` |
 
 ## How code gets there
@@ -160,7 +164,8 @@ benchmark/
 
 - The default branch is `master`. Branches are `<type>/<issue-number>-<slug>`, with the types of
   the `create-branch` skill.
-- Commits are Conventional Commits (`create-commit` skill). The squash merge takes the PR title.
+- Commits are Conventional Commits (`create-commit` skill). The squash merge takes the PR title
+  as its subject and the commit messages as its body, so every commit message reaches `master`.
 - The version lives in `Project.toml`; `make-release` bumps it, registers it and keeps
   `CITATION.cff` in step.
 

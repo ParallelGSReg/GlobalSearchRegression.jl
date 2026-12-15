@@ -16,8 +16,8 @@ them by number, so a new rule goes at the end.
 2. **Stata is the reference.** Every estimator, variance-covariance option and test follows its
    Stata counterpart: OLS (`reg`), fixed effects (`xtreg, fe`), White and Jarque-Bera residual
    tests, Breusch-Godfrey, the panel Wald test (`xttest3`), Wooldridge (`xtserial`) and the
-   Breusch-Pagan LM test (`xttest2`), as the comments in [`src/utils.jl`](../../src/utils.jl) cite
-   them. A deliberate deviation is written in a comment next to the code and in the docs. Source:
+   Breusch-Pagan LM test (`xttest2`); the three panel tests name their Stata package in a comment
+   in [`src/utils.jl`](../../src/utils.jl). A deliberate deviation is written in a comment next to the code and in the docs. Source:
    the Stata `gsreg` command and its Stata Journal article (Gluzmann and Panigo, 2015).
 3. **Parallel equals serial.** `parallel = n` distributes the models across `Distributed` workers
    and `SharedArrays`; the results never depend on the number of workers or the order they finish
