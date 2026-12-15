@@ -30,9 +30,10 @@ every step that reaches outside the repo waits for the user's explicit go-ahead.
    trusting it. Tell the user the version and why, and wait for the go-ahead.
 4. **Bump through a pull request** (`create-branch` as `chore/release-vX.Y.Z`, `create-commit` as
    `chore(release): vX.Y.Z`, `make-pr`): `version` in `Project.toml`, and `version` and
-   `date-released` in `CITATION.cff`, the date as `YYYY-MM-DD` (the CFF format). Nothing else
-   goes in this PR. The user merges it.
-5. **Write the release notes**: what changed for a user, grouped as breaking changes, new
+   `date-released` in `CITATION.cff`, the date as `YYYY-MM-DD` (the CFF format), and the heading
+   of `CHANGELOG.md`. Nothing else goes in this PR. The user merges it.
+5. **Write the release notes** from the `Unreleased` section of `CHANGELOG.md`, which becomes the
+   section of the version in the release PR: what changed for a user, grouped as breaking changes, new
    features, fixes and results that changed, each with its PR number. Show them to the user.
 6. **Register**, only after the user confirms: comment on the merge commit of the release PR with
    the registrator trigger and the notes.

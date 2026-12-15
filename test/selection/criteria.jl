@@ -20,16 +20,22 @@
             @test stored(r, :r2, row) ≈ r2 rtol = 1e-8
             @test stored(r, :r2adj, row) ≈ 1 - (1 - r2) * (74 - intercept) / (74 - k) rtol = 1e-8
             @test stored(r, :F, row) ≈ (r2 / length(names)) / ((1 - r2) / (74 - k)) rtol = 1e-6
+            @test stored(r, :rmse, row) ≈ sqrt(sse / (74 - k)) rtol = 1e-8
+            @test stored(r, :aic, row) ≈ -2 * log_likelihood + 2 * k rtol = 1e-8
+            @test stored(r, :aicc, row) ≈ -2 * log_likelihood + 2 * k + 2 * (k + 1) * (k + 2) / (74 - k - 2) rtol = 1e-8
             @test stored(r, :bic, row) ≈ -2 * log_likelihood + k * log(74) rtol = 1e-8
             @test stored(r, :cp, row) ≈ sse / s2 - 74 + 2 * k rtol = 1e-6
         end
     end
 
-    # regress weight length, noconstant: F(1, 73) = 3450.13, R2 = 0.9793, adjusted R2 = 0.9790
+    # Root MSE of regress mpg weight foreign
+    @test stored(gsreg("mpg weight foreign", auto), :rmse) ≈ 3.4071 atol = 5e-5
+    # regress weight length, noconstant: Root MSE = 451.68, F(1, 73) = 3450.13, R2 = 0.9793, adjusted R2 = 0.9790
     r = gsreg("weight length", auto; intercept = false, criteria = [:r2adj])
     @test stored(r, :F) ≈ 3450.13 atol = 5e-2
     @test stored(r, :r2) ≈ 0.9793 atol = 5e-5
     @test stored(r, :r2adj) ≈ 0.9790 atol = 5e-5
+    @test stored(r, :rmse) ≈ 451.68 atol = 5e-3
 
     @testset "order" begin
         # with outsample, rmseout is reported but only the requested criteria rank the models

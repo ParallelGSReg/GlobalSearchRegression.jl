@@ -25,6 +25,8 @@
         @test stored(r, :capital_bstd) ≈ 0.027327 rtol = rtol
         @test stored(r, :_cons_bstd) ≈ 38.467 rtol = rtol
         @test stored(r, :F) ≈ 147.01 rtol = 1e-4
+        # sigma_e: the residuals have 80 - 4 - 2 degrees of freedom
+        @test stored(r, :rmse) ≈ sqrt(stored(r, :sse) / 74) rtol = rtol
     end
 
     # Cluster formula of [R] regress. On Stata's regsmpl and nlswork data (28,000 rows, too large to

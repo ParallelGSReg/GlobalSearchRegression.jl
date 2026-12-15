@@ -79,10 +79,23 @@
             r = gsreg("invest value capital", cells; datanames = names(panel), fe...)
             @test isequal(r.results, gsreg("invest value capital", panel[Not(7), :]; fe...).results)
         end
+
+        # without a panel, the row counts for the estimates, but it is not the last period
         dated = allowmissing(transform(auto, :mpg => (v -> 1.0:n) => :t))
         dated.t[5] = missing
-        dated.mpg[5] = 1000
-        @test stored(gsreg("mpg weight", dated; time = :t, outsample = 1), :rmseout) < 20
+        options = (; time = :t, residualtests = true, method = "qr_64")
+        r = gsreg("mpg weight", dated; options...)
+        @test stored(r, :nobs) == n
+        @test stored(r, :weight_b) ≈ stored(gsreg("mpg weight", auto; method = "qr_64"), :weight_b) rtol = 1e-10
+        held_out = gsreg("mpg weight", dated; options..., outsample = 1)
+        f = textbook_fit(auto.mpg[1:n-1], [auto.weight[1:n-1] ones(n - 1)])
+        @test stored(held_out, :rmseout) ≈ abs(auto.mpg[n] - auto.weight[n] * f.b[1] - f.b[2]) rtol = 1e-8
+        # Breusch-Godfrey leaves it out, with the first period
+        f = textbook_fit(auto.mpg, [auto.weight ones(n)])
+        order = [5; 1:4; 6:n]
+        rows, lags = order[3:end], order[2:end-1]
+        aux = textbook_fit(f.e[rows], [auto.weight[rows] ones(n - 2) f.e[lags]])
+        @test stored(r, :corrtest) ≈ ccdf(Chisq(1), (n - 2) * (1 - aux.sse / sum(abs2, f.e[rows]))) rtol = 1e-6
     end
 
     @testset "a matrix is sorted like a DataFrame" begin

@@ -1,5 +1,5 @@
 # Shared by the result tests: published data and a textbook least-squares fit.
-using LinearAlgebra, Distributions, DelimitedFiles, DataFrames
+using LinearAlgebra, Distributions, DelimitedFiles, DataFrames, Random
 
 stata_data(name) = DataFrame(readdlm(joinpath(@__DIR__, "stata", name), ',', Float64, header = true)[1],
     Symbol.(split(readline(joinpath(@__DIR__, "stata", name)), ',')))

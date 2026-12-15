@@ -37,7 +37,7 @@ Aggregation of main estimation instructions for inner loop in core.gsreg_single_
     er2 = er .^ 2                           # squared errors
     sse = sum(abs2 ∘ Float64, er)           # residual sum of squares
     var_er = var(er)						# variance of residuals
-    rmse = sqrt(sse / nobs)                 # root mean squared error
+    rmse = sqrt(sse / df_e)                 # root mean squared error, as the Root MSE of regress and the sigma_e of xtreg, fe
     ybar = intercept || panel_id_column !== nothing ? sum(Float64, depvar_data) / nobs : 0.0
     r2 = 1 - sse / sum(y -> abs2(y - ybar), depvar_data) # R-squared; uncentered without a constant, as regress, noconstant
     if ttest
@@ -91,14 +91,11 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, 
             if time !== nothing
                 # Breusch-Godfrey serial correlation test
                 lag = 1
-                elag = zeros(Float64, nobs, lag)
-                @inbounds @simd for i in 1:lag  # construct lagged residuals
-                    elag[i+1:end, i] = er[1:end-i]
-                end
-                regmatbg = [expvars_data[lag+1:end, :] elag[lag+1:end, :]]
-                residbg, _ = ols_small(er[lag+1:end], regmatbg)
-                rsqbg = 1 - dot(residbg, residbg) / dot(er[lag+1:end], er[lag+1:end]) # uncentered R^2
-                statisticbg = (nobs - lag) * rsqbg
+                dated = findall(has_lag)    # without the first period and the rows that have no time
+                regmatbg = [expvars_data[dated, :] er[dated .- lag]]
+                residbg, _ = ols_small(er[dated], regmatbg)
+                rsqbg = 1 - dot(residbg, residbg) / dot(er[dated], er[dated]) # uncentered R^2
+                statisticbg = length(dated) * rsqbg
                 bgtest = ccdf(Chisq(lag), statisticbg)
             end
         else
@@ -144,6 +141,26 @@ function GSPR_residual_tests(residualtests, panel_id, cols, intercept, has_lag, 
     return jbtest, wtest, panelwtest, bgtest, wootest
 end
 
+"The correlation of two series over the positions where neither is NaN, and how many those are."
+function pairwise_correlation(a, b)
+    shared, sum_a, sum_b = 0, 0.0, 0.0
+    for i in eachindex(a, b)
+        isnan(a[i] + b[i]) && continue
+        shared += 1
+        sum_a += a[i]
+        sum_b += b[i]
+    end
+    mean_a, mean_b = sum_a / shared, sum_b / shared
+    s_aa, s_bb, s_ab = 0.0, 0.0, 0.0
+    for i in eachindex(a, b)
+        isnan(a[i] + b[i]) && continue
+        s_aa += (a[i] - mean_a)^2
+        s_bb += (b[i] - mean_b)^2
+        s_ab += (a[i] - mean_a) * (b[i] - mean_b)
+    end
+    return s_ab / sqrt(s_aa * s_bb), shared
+end
+
 function GSPR_panel_tests(paneltests, data_pooled, id_count, sse, nobs, df_e, cols, intercept, in_sample_mask, unique_times, unique_ids, er, time_column, panel_id_column)
     anovastatistic, bplm = nothing, nothing
     if paneltests !== nothing && paneltests
@@ -153,41 +170,20 @@ function GSPR_panel_tests(paneltests, data_pooled, id_count, sse, nobs, df_e, co
         er_pooled, _ = ols_small(data_pooled[in_sample_mask, 1], data_pooled[in_sample_mask, cols_pooled])
         anovastatistic = ((sum(abs2, er_pooled) - sse) / (id_count - 1)) / (sse / df_e)
 
-        # Compute Breusch-Pagan Lagrange Multiplier (LM) test for cross-sectional independence (based on Stata xttest2 package)
-        time_column = time_column[in_sample_mask]
-        n_times = length(unique_times)
-        n_groups = length(unique_ids)
-        time_dict = Dict(t => i for (i, t) in enumerate(unique_times))
-        id_dict = Dict(g => i for (i, g) in enumerate(unique_ids))
-        T = eltype(er)  # This will give you the type of elements in `er`
-        e_wide = Array{Union{Missing, T}}(missing, n_times, n_groups)
-        @inbounds @simd for i in 1:nobs
-            time_idx = time_dict[time_column[i]]
-            group_idx = id_dict[panel_id_column[i]]
-            e_wide[time_idx, group_idx] = er[i]
+        # Breusch-Pagan LM test of cross-sectional independence: the squared correlation of the residuals
+        # of each pair of panels, times the periods they share. With balanced panels it is Stata's
+        # xttest2. That one uses only the periods every panel has but multiplies by the length of the
+        # shortest panel, so it rejects too often with unbalanced panels: a deliberate deviation.
+        residuals = fill(NaN, length(unique_times), id_count)    # NaN where a panel has no observation
+        residuals[CartesianIndex.(indexin(time_column[in_sample_mask], unique_times), panel_id_column)] = er
+        statistic, pairs = 0.0, 0
+        for g in 2:id_count, h in 1:g-1
+            correlation, shared = @views pairwise_correlation(residuals[:, g], residuals[:, h])
+            shared > 2 || continue      # two points are always perfectly correlated
+            statistic += shared * correlation^2
+            pairs += 1
         end
-        #valid_rows_mask = Bool[]  # Initialize an empty boolean array
-        #=
-        @inbounds @simd for row in eachrow(e_wide)
-            push!(valid_rows_mask, all(!ismissing, row))
-        end
-        =#
-        valid_rows_mask = Vector{Bool}(undef, n_times)
-        @inbounds @simd for row_idx in 1:n_times
-            valid_rows_mask[row_idx] = all(!ismissing, e_wide[row_idx, :])
-        end
-        e_wide_valid_rows = @view(e_wide[valid_rows_mask, :])
-        means = mean(e_wide_valid_rows, dims=1)
-        centered_data = e_wide_valid_rows .- means
-        n = size(e_wide_valid_rows, 1)  # Number of observations (rows)
-        cov_matrix = (centered_data' * centered_data) / (n - 1)
-        std_devs = sqrt.(diag(cov_matrix))  # Standard deviations of each column
-        cor_matrix = cov_matrix ./ (std_devs * std_devs')
-        CCp = cor_matrix * cor_matrix'
-        tb = minimum(sum(.!ismissing.(e_wide), dims=1))  # minimum time series length
-        tsig = (tr(CCp) - n_groups) * tb / 2
-        df = n_groups * (n_groups - 1) / 2
-        bplm = ccdf(Chisq(df), tsig)
+        bplm = pairs > 0 ? ccdf(Chisq(pairs), statistic) : NaN
     end
     return anovastatistic, bplm
 end
@@ -202,8 +198,9 @@ function store_fit_statistics!(results, order, header, criteria, nobs, ncoef, ss
         df_total = nobs - (intercept || panel_id !== nothing)
         results[order, header[:r2adj]] = 1 - (1 - r2) * df_total / df_e
     end
-    log_variance = log(sse / nobs)
-    aic = 2 * ncoef + nobs * log_variance
+    # aic and bic as in Stata's estat ic, from the Gaussian log-likelihood
+    deviance = nobs * (log(2π) + log(sse / nobs) + 1)
+    aic = deviance + 2 * ncoef
     if :aic in criteria
         results[order, header[:aic]] = aic
     end
@@ -211,8 +208,7 @@ function store_fit_statistics!(results, order, header, criteria, nobs, ncoef, ss
         results[order, header[:aicc]] = aic + 2 * (ncoef + 1) * (ncoef + 2) / (nobs - ncoef - 2)
     end
     if :bic in criteria
-        # -2 log-likelihood + ncoef * log(nobs), as Stata's estat ic
-        results[order, header[:bic]] = nobs * (log(2π) + log_variance + 1) + ncoef * log(nobs)
+        results[order, header[:bic]] = deviance + ncoef * log(nobs)
     end
 end
 
@@ -450,6 +446,9 @@ Function ols for ordinary least squares regression.
     end
 end
 
+"QR factorization with column pivoting; `ColumnNorm` only exists since Julia 1.7."
+pivoted_qr(X) = isdefined(LinearAlgebra, :ColumnNorm) ? qr(X, LinearAlgebra.ColumnNorm()) : qr(X, Val(true))
+
 """
 Residuals of an auxiliary regression and the rank of its regressors. Covariates that depend linearly
 on the others, as a difference that is always zero, are left out, as Stata does.
@@ -457,7 +456,7 @@ on the others, as a difference that is always zero, are left out, as Stata does.
 function ols_small(y, x)
     X = Float64.(x)
     scales = [norm(column) for column in eachcol(X)]
-    factorization = qr!(X ./ ifelse.(scales .> 0, scales, 1.0)', ColumnNorm())
+    factorization = pivoted_qr(X ./ ifelse.(scales .> 0, scales, 1.0)')
     rank = count(>(1e-8), abs.(diag(factorization.R)))
     projection = factorization.Q' * Float64.(y)
     projection[1:rank] .= 0
@@ -609,12 +608,13 @@ is_empty_value(value) = ismissing(value) || value == ""
 
 """
 Returns the selected variables as a matrix, in the order of `vars`, and the columns `keys` as they are,
-without the rows that have an empty value in any of them.
+without the rows that have an empty value in any of the `required` variables.
 """
-function select_complete_data(data, vars, keys, datanames)
+function select_complete_data(data, vars, keys, required, datanames)
     columns = [data_column(data, name, datanames) for name in [vars; keys]]
     complete = trues(size(data, 1))
-    for column in columns
+    for name in required
+        column = data_column(data, name, datanames)
         complete .&= .!is_empty_value.(column)
     end
     any(complete) || error(NO_ENOUGH_OBSERVATIONS)
@@ -869,11 +869,22 @@ function preprocess_data(data, depvar, expvars, datanames, time, panel_id, panel
     time_column=nothing
     has_lag=nothing
     vars = [depvar; expvars; something(fixedvars, Symbol[])]
-    sort_keys = Symbol[name for name in (panel_id, time) if name !== nothing]
-    data, keys = select_complete_data(data, vars, sort_keys, datanames)
-    if !isempty(keys)
+    if panel_id !== nothing
+        data, keys = select_complete_data(data, vars, [panel_id, time], [vars; panel_id; time], datanames)
         rows = sortperm(collect(zip(keys...)))
         data, keys = data[rows, :], [key[rows] for key in keys]
+    elseif time !== nothing
+        data, keys = select_complete_data(data, vars, [time], vars, datanames)
+        # the rows without a time go first: they count for the estimates, but they are not the last
+        # periods that outsample holds out, and they have no lag
+        undated = is_empty_value.(keys[1])
+        dated_rows = findall(.!undated)
+        rows = [findall(undated); dated_rows[sortperm(keys[1][dated_rows])]]
+        data = data[rows, :]
+        outsample <= length(dated_rows) || error(OUTSAMPLE_HIGHER_VALUE)
+        has_lag = BitVector(eachindex(rows) .> count(undated) + 1)[1:end-outsample]
+    else
+        data, _ = select_complete_data(data, vars, Symbol[], vars, datanames)
     end
     if panel_id !== nothing
         panel_id_column, unique_ids = number_panels(keys[1])
@@ -951,7 +962,7 @@ function check_variation(data, scales, vars, intercept, method)
         X = [fill(1 / sqrt(size(X, 1)), size(X, 1)) X]
         names = [:_cons; names]
     end
-    factorization = qr(X, ColumnNorm())
+    factorization = pivoted_qr(X)
     dependent = findall(<=(independence_tolerance(method)), abs.(diag(factorization.R)))
     if !isempty(dependent)
         error(string(NON_LINEARLY_INDEPENDENT_EXPVARS, ": ", join(names[factorization.p[dependent]], ", ")))

@@ -30,6 +30,7 @@ tooling/                    The repo's own scripts (Python, stdlib only): sync_a
 .agents/                    Agent skills, rules and context (the one authored copy)
 .claude/                    Claude Code settings and the generated skill pointers
 .github/                    Workflows, PR and issue templates, CODEOWNERS, Dependabot
+CHANGELOG.md                What changed for users in each version, and which versions a defect affects
 Makefile                    Every command of the repo; `make` lists them
 TODO                        The maintainers' old wish list; new work goes to GitHub Issues
 ```
