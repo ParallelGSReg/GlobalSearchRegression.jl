@@ -253,3 +253,9 @@ println("Panel Test 40 (FIXED EFFECT ESTIMATOR WITH NON-SIGNIFICANT FE,  ANOVA F
 model8=gsreg("y x1 x3", panel_data2; fixedvars = [:x2, :x4], time = :time, panel_id = :id, estimator = "ols_fe", method="cho_32", ttest=true, residualtests = true, paneltests = true, resultscsv="panel_data4.csv")
 println(model8)
 println("Panel Test 41 (FIXED EFFECT ESTIMATOR WITH NON-SIGNIFICANT FE AND ALL TESTS) passed")
+
+############### RESULTS ################
+include("reference/helpers.jl")
+include("estimators/vce.jl")
+include("diagnostics/residual_tests.jl")
+include("diagnostics/specification_tests.jl")

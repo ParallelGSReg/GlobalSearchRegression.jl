@@ -48,7 +48,7 @@ function gsreg(
         end
     end
     validate_parameters(estimator, equation, panel_id, data, datanames, time, criteria, outsample, parallel, paneltests, expvars, fixedvars, vce)
-    data, datadiff, panel_id_column, panel_id_columndiff, id_count, SSB, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars_colnum = preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars)
+    data, datadiff, panel_id_column, panel_id_columndiff, id_count, data_pooled, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars_colnum = preprocess_data(data, depvar, expvars, datanames, time, panel_id, paneltests, outsample, residualtests, fixedvars)
     finalize_data(data, equation, datanames, expvars)
     criteria = select_criteria(criteria, outsample)
     datatype = select_datatype(method)
@@ -56,6 +56,9 @@ function gsreg(
         data = convert(Array{datatype}, data)
         if residualtests !== nothing && residualtests && panel_id !== nothing && !isa(datadiff, Array{datatype})
             datadiff = convert(Array{datatype}, datadiff)
+        end
+        if data_pooled !== nothing
+            data_pooled = convert(Array{datatype}, data_pooled)
         end
     end
     bestmodelindex =  0
@@ -81,7 +84,7 @@ function gsreg(
         parallel=parallel,
         paneltests=paneltests,
         id_count=id_count,
-        SSB=SSB,
+        data_pooled=data_pooled,
         bestmodelindex=bestmodelindex,
         panel_id_column=panel_id_column,
         datadiff=datadiff,

@@ -47,7 +47,7 @@ src/
 ├── types.jl                    SearchConfig, PanelContext, GSRegResult
 ├── data/
 │   ├── samples.jl              In-sample and out-of-sample masks
-│   ├── panel.jl                Group ranges, within and first-difference transforms, SSB, group sums
+│   ├── panel.jl                Group ranges, within and first-difference transforms, group sums
 │   └── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 ├── estimators/
 │   ├── factorizations.jl       The qr, cho and svd kernels per precision (method's promise)

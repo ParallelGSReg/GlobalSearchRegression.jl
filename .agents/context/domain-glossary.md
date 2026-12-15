@@ -43,8 +43,7 @@ criterion). Where this file and the code disagree, the code wins and this file i
 | Term | Meaning |
 |------|---------|
 | `residualtests` | Residual tests per model, stored as p-values in three columns: `normtest` (Jarque-Bera), `hettest` (White) and, with `time`, `corrtest` (Breusch-Godfrey, one lag). In panel data the same columns hold the panel Wald heteroskedasticity test (Stata `xttest3`) and the Wooldridge serial correlation test (Stata `xtserial`). |
-| `paneltests` | Panel specification tests: `anovaftest`, the ANOVA F test of the fixed effects, stored as the F statistic (not a p-value), and `bplmtest`, the Breusch-Pagan LM test of cross-sectional independence (Stata `xttest2`), stored as a p-value. |
-| SSB | Sum of squares between groups, precomputed for the ANOVA F test. |
+| `paneltests` | Panel specification tests: `anovaftest`, the F test that all u_i = 0 (fixed effects against pooled OLS, as `xtreg, fe` reports it), stored as the F statistic (not a p-value), and `bplmtest`, the Breusch-Pagan LM test of cross-sectional independence (Stata `xttest2`), stored as a p-value. |
 
 ## Output
 

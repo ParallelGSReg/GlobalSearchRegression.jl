@@ -21,7 +21,7 @@ mutable struct GSRegResult
     parallel               # Number of workers to use
     paneltests             # Perform ANOVA F-test
     id_count               # Number of unique panel IDs
-    SSB                    # Sum of Squares Between
+    data_pooled            # Panel data before the within transformation, with a constant (F test that all u_i=0)
     bestmodelindex         # Best model index         # Time column
     panel_id_column        # Panel ID column
     datadiff               # Data in first differences for panel data tests
@@ -58,7 +58,7 @@ mutable struct GSRegResult
             parallel,
             paneltests::Union{Nothing, Bool},
             id_count::Union{Nothing, Int},
-            SSB::Union{Nothing, Float64, Float32, Float16},
+            data_pooled::Union{Nothing, Matrix{Float64}, Matrix{Float32}, Matrix{Float16}},
             bestmodelindex::Int,
             panel_id_column::Union{Nothing, Array{Int}},
             datadiff::Union{Nothing, Array{Float64, 2}, Array{Float32, 2}, Array{Float16, 2}},
@@ -91,6 +91,6 @@ mutable struct GSRegResult
             push!(datanames, :_cons)
         end
         header = get_result_header(expvars, fixedvars, ttest, residualtests, time, criteria, modelavg, paneltests)
-        new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, SSB, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
+        new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, data_pooled, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
     end
 end

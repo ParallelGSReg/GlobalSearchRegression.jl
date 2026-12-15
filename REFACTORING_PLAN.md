@@ -57,8 +57,8 @@ Facts from `master` that shape the plan:
 | Each model's columns are found by printing its index as a binary string | `get_selected_cols`, `src/utils.jl` | Allocates per model; bit operations do it without allocating |
 | `var(y)` is recomputed for every model | `r2 = 1 - var_er / var(depvar_data)`, `src/utils.jl` | A loop invariant to hoist |
 | Beyond Aqua, the test suite checks results only for `outsample` without `panel_id` and for the `readdlm` input; everywhere else it checks that `gsreg` runs | `test/runtests.jl` | It cannot act as a correctness gate yet: Stage 0 builds one |
-| Known defects: `outsample` with `panel_id` stops with a `MethodError` (`in_sample_mask_func` types `id_count` as a vector), and correcting the type alone gives wrong coefficients, because `within_transformation` uses group means that include the held-out rows; `vce = "robust"` is HC0 where Stata uses HC1 (#16, to confirm). #6 and #15 are fixed | `src/utils.jl`, issues | They are fixed in Stage 3, after the gate exists |
-| The White test regresses e² on ŷ and ŷ² with an uncentered R² (Wooldridge's special form), not the full cross-product test of `estat imtest, white` | `GSPR_residual_tests`, `src/utils.jl` | The Stata reference must be the same special form; the uncentered R² needs checking |
+| Known defects: `outsample` with `panel_id` stops with a `MethodError` (`in_sample_mask_func` types `id_count` as a vector), and correcting the type alone gives wrong coefficients, because `within_transformation` uses group means that include the held-out rows. #6, #15 and #16 are fixed | `src/utils.jl`, issues | They are fixed in Stage 3, after the gate exists |
+| The White test regresses e² on ŷ and ŷ² (Wooldridge's special form), not the full cross-product test of `estat imtest, white` | `GSPR_residual_tests`, `src/utils.jl` | The Stata reference must be the same special form |
 | Parallelism is `Distributed` + `SharedArrays`, chosen by the public `parallel` option | `src/core.jl` | Switching to threads is an API decision, not only a performance one |
 
 ## 4. Roadmap
@@ -140,7 +140,7 @@ coefficients are mapped back to the original scale before they are stored.
 ### Stage 3: fixes that change results
 
 One PR per issue, each a patch release with the change stated in the release notes: `outsample`
-with `panel_id`, #16 (HC1, if Stata confirms it), and every `@test_broken` that Stage 0 found. #15
+with `panel_id`, and every `@test_broken` that Stage 0 found. #15
 (`outsample` without `panel_id`) and #6 (the `readdlm` tuple) were fixed ahead of the gate, with
 their own result tests (#17, #18). The golden files are regenerated in the same PR, and the PR
 shows the values before and after.
@@ -181,7 +181,7 @@ src/
 ├── types.jl                    SearchConfig, PanelContext, GSRegResult
 ├── data/
 │   ├── samples.jl              In-sample and out-of-sample masks
-│   ├── panel.jl                Group ranges, within and first-difference transforms, SSB
+│   ├── panel.jl                Group ranges, within and first-difference transforms
 │   └── prepare.jl              Column filter, missing rows, sorting, conversion to the method's type
 ├── estimators/
 │   ├── factorizations.jl       The qr, cho and svd kernels per precision, small-k kernels
@@ -272,7 +272,7 @@ struct PanelContext{T<:AbstractFloat}
     id_count::Int
     datadiff::Matrix{T}                    # First differences, for xtserial
     datadiff_id_column::Vector{Int}
-    SSB::T                                 # Between sum of squares, for the ANOVA F test
+    data_pooled::Matrix{T}                 # Panel data before the within transform, for the F test of u_i=0
 end
 ```
 
