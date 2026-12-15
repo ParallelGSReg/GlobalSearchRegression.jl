@@ -17,6 +17,11 @@ test/data/*
 test/*.csv
 test/summary.txt
 
+# What Python and the linters of tooling/ leave behind
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+
 # MegaLinter's reports (make megalinter)
 megalinter-reports/
 
