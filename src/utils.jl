@@ -36,7 +36,7 @@ Aggregation of main estimation instructions for inner loop in core.gsreg_single_
     er = eltype(er) == Float16 ? Float32.(er) : er  # squares and sums of residuals overflow Float16
     er2 = er .^ 2                           # squared errors
     sse = sum(abs2 ∘ Float64, er)           # residual sum of squares
-    var_er = var(er)						# variance of residuals
+    var_er = var(er)                      # variance of residuals
     rmse = sqrt(sse / df_e)                 # root mean squared error, as the Root MSE of regress and the sigma_e of xtreg, fe
     ybar = intercept || panel_id_column !== nothing ? sum(Float64, depvar_data) / nobs : 0.0
     r2 = 1 - sse / sum(y -> abs2(y - ybar), depvar_data) # R-squared; uncentered without a constant, as regress, noconstant
@@ -682,7 +682,7 @@ Gets the position of a variable in datanames.
 - `datanames::Union{Vector{String}, Vector{Symbol}}`: an array of stings and/or symbols.
 """
 function get_data_column_pos(name::Symbol, datanames)
-	return findfirst(x -> name == x, datanames)
+    return findfirst(x -> name == x, datanames)
 end
 
 """
@@ -708,28 +708,28 @@ function get_result_header(expvars, fixedvars, ttest, residualtests, time, crite
 end
 
 function in_vector(sub_vector, vector)
-	for sv in sub_vector
-		if !in(sv, vector)
-			return false
-		end
-	end
-	return true
+    for sv in sub_vector
+        if !in(sv, vector)
+            return false
+        end
+    end
+    return true
 end
 
 """
 Returns selected appropiate covariates for each iteration
 """
 function get_selected_cols(i)
-	cols = zeros(Int64, 0)
-	binary = string(i, base = 2)
-	k = 2
-	for i in 1:length(binary)
-		if binary[length(binary)-i+1] == '1'
-			append!(cols, k)
-		end
-		k = k + 1
-	end
-	return cols
+    cols = zeros(Int64, 0)
+    binary = string(i, base = 2)
+    k = 2
+    for i in 1:length(binary)
+        if binary[length(binary)-i+1] == '1'
+            append!(cols, k)
+        end
+        k = k + 1
+    end
+    return cols
 end
 
 function export_csv(io::IO, obm_io::IO, result::GSRegResult)

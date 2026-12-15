@@ -1,6 +1,6 @@
 function gsreg(
     equation::Union{String, Vector{String}, Vector{Symbol}},
-	data::Union{DataFrames.DataFrame, Array, Tuple, Matrix, Array{Union{Float64,Missing}}, Array{Union{Float32,Missing}}, Array{Union{Float16,Missing}}, Nothing};
+    data::Union{DataFrames.DataFrame, Array, Tuple, Matrix, Array{Union{Float64,Missing}}, Array{Union{Float32,Missing}}, Array{Union{Float16,Missing}}, Nothing};
     datanames::Union{Nothing, Vector{String}, Vector{Symbol}} = nothing,
     intercept::Union{Nothing, Bool} = INTERCEPT_DEFAULT,
     outsample::Union{Nothing, Int} = OUTSAMPLE_DEFAULT,
@@ -74,7 +74,7 @@ function gsreg(
         residualtests=residualtests,
         time=time,
         panel_id=panel_id,
-		summary=summary,
+        summary=summary,
         datanames=datanames,
         datatype=datatype,
         orderresults=orderresults,
