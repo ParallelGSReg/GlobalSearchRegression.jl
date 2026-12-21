@@ -531,12 +531,10 @@ to be used in ttest estimation
 - A vector with the standard deviation of the coefficients.
 """
 @inline function compute_beta_std(fact, met, sse, df_e, ncoef)
-    if met == 'q'
-        R_inv = UpperTriangular(fact.R) \ I(ncoef)
-        diagvcov = sum(R_inv .^ 2, dims = 2) * (sse / df_e)
-    elseif met == 'c'
-        U_inv = UpperTriangular(fact.U) \ I(ncoef)
-        diagvcov = sum(U_inv .^ 2, dims = 2) * (sse / df_e)
+    # in Float64: the entries of R⁻¹ and their squares underflow Float16 with a covariate of sd 100
+    if met == 'q' || met == 'c'
+        R_inv = inv(UpperTriangular(Float64.(met == 'q' ? fact.R : fact.U)))
+        diagvcov = vec(sum(abs2, R_inv, dims = 2)) * (sse / df_e)
     else
         diagvcov = vec(sum(abs2, unscaled_v(fact) ./ Float64.(fact.decomposition.S)', dims = 2)) * (sse / df_e)
     end

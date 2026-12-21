@@ -66,6 +66,15 @@
             @test stored(r, :x_b) ≈ stored(exact, :x_b) rtol = rtol
         end
     end
+    @testset "classical standard errors in Float16, $method" for method in ("qr_16", "svd_16")
+        # with a covariate of sd 1000 the squares of the entries of R⁻¹ underflowed Float16: se = 0, t = Inf.
+        # The data are rounded to Float16 first, so that only the arithmetic differs from qr_64.
+        rng = MersenneTwister(9)
+        data = DataFrame(x = Float64.(Float16.(1000 .* randn(rng, 200))), z = Float64.(Float16.(randn(rng, 200))))
+        data.y = Float64.(Float16.(1 .+ 0.001 .* data.x .+ data.z .+ randn(rng, 200)))
+        r = gsreg("y x z", data; ttest = true, method = method)
+        @test stored(r, :x_bstd) ≈ stored(gsreg("y x z", data; ttest = true, method = "qr_64"), :x_bstd) rtol = 1e-2
+    end
     # svd_32 fits as qr_64 when a covariate is in the millions; factoring the columns as they are lost
     # the fifth digit of sse, 1043.688 against 1043.676
     w, z = randn(MersenneTwister(3), 1000) .* 1e6, randn(MersenneTwister(7), 1000)
