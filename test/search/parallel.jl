@@ -17,6 +17,11 @@
         @test isequal(search(p), reference)
         @test isequal(panel_search(p), panel_reference)
     end
+    # the same seed before each search gives the shared memory the same name: the first one has to be gone
+    seeded(f) = (Random.seed!(1); f())
+    small = seeded(() -> gsreg("mpg weight", auto; method = "qr_32", parallel = 2).results)
+    @test isequal(seeded(() -> search(2)), reference)
+    @test isequal(seeded(() -> gsreg("mpg weight", auto; method = "qr_32", parallel = 2).results), small)
     # worker ids with a gap, as rmprocs leaves them
     rmprocs(first(workers()))
     @test first(workers()) > 2

@@ -482,8 +482,11 @@ function proc!(result::GSRegResult)
         end
     end
     result.results = Array(presults)
-    presult = nothing
-    pdata = nothing
+    # Release the shared memory now, in every process. SharedArrays names it with the global random
+    # number generator: after Random.seed!, or in a new @testset, the next search draws the same name,
+    # and on Windows a segment that the garbage collector has not freed yet is still there.
+    finalize(presults)
+    finalize(pdata)
     if :cp in result.criteria
         store_mallows_cp!(result.results, result.header, result.panel_id === nothing ? 0 : result.id_count - result.intercept)
     end
