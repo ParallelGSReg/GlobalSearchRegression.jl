@@ -357,9 +357,9 @@ function proc!(result::GSRegResult)
     expvars_num = size(result.expvars, 1)
     num_operations = 2^expvars_num - 1
     result.onmessage("Creating environment")
-    pdata = convert(SharedArray, result.data)
+    pdata = shared_array(() -> convert(SharedArray, result.data))
     # Float16 cannot hold counts above 2048 exactly, nor sums of squares above 65504
-    presults = fill!(SharedArray{promote_type(result.datatype, Float32)}(num_operations, length(keys(result.header))), NaN)
+    presults = shared_array(() -> fill!(SharedArray{promote_type(result.datatype, Float32)}(num_operations, length(keys(result.header))), NaN))
     met = result.method[1]
     result.onmessage("Doing $num_operations regressions")
     if nprocs() == nworkers()
@@ -482,10 +482,7 @@ function proc!(result::GSRegResult)
         end
     end
     result.results = Array(presults)
-    # Release the shared memory now, in every process. SharedArrays names it with the global random
-    # number generator: after Random.seed!, or in a new @testset, the next search draws the same name,
-    # and on Windows a segment that the garbage collector has not freed yet is still there.
-    finalize(presults)
+    finalize(presults)    # release the shared memory in every process now, not at the next collection
     finalize(pdata)
     if :cp in result.criteria
         store_mallows_cp!(result.results, result.header, result.panel_id === nothing ? 0 : result.id_count - result.intercept)

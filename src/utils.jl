@@ -1,4 +1,22 @@
 """
+Makes a SharedArray with `make`. SharedArrays names its memory with the global random number
+generator, which Random.seed! and each @testset reset, so a search can draw the name of an earlier
+one. On Windows that memory lives until the garbage collector frees it in every process, and mapping
+it with another size is refused: then one draw moves the generator, and the next name is another.
+"""
+function shared_array(make)
+    for _ in 1:99
+        try
+            return make()
+        catch problem
+            (Sys.iswindows() && problem isa SystemError) || rethrow()
+            rand()
+        end
+    end
+    return make()
+end
+
+"""
 Data preparation for inner loop in core.gsreg_single_proc_result!() function
 """
 @inline function GSPR_data_preparation(order, data, fixedvars, fixedvars_colnum, intercept, in_sample_mask, panel_id, panel_id_column, outsample, id_count)
