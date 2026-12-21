@@ -22,12 +22,16 @@
             @test stored(r, :F, row) ≈ (r2 / length(names)) / ((1 - r2) / (74 - k)) rtol = 1e-6
             @test stored(r, :rmse, row) ≈ sqrt(sse / (74 - k)) rtol = 1e-8
             @test stored(r, :aic, row) ≈ -2 * log_likelihood + 2 * k rtol = 1e-8
-            @test stored(r, :aicc, row) ≈ -2 * log_likelihood + 2 * k + 2 * (k + 1) * (k + 2) / (74 - k - 2) rtol = 1e-8
+            @test stored(r, :aicc, row) ≈ -2 * log_likelihood + 2 * k + 2 * k * (k + 1) / (74 - k - 1) rtol = 1e-8
             @test stored(r, :bic, row) ≈ -2 * log_likelihood + k * log(74) rtol = 1e-8
             @test stored(r, :cp, row) ≈ sse / s2 - 74 + 2 * k rtol = 1e-6
         end
     end
 
+    # The AICc correction of estat ic is 2 df (df + 1) / (N - df - 1): 1.8461 in the manual's example,
+    # with N = 87 and df = 8. For regress mpg weight foreign, df = 3 and N = 74.
+    r = gsreg("mpg weight foreign", auto; criteria = [:aic, :aicc], method = "qr_64")
+    @test stored(r, :aicc) - stored(r, :aic) ≈ 2 * 3 * 4 / (74 - 3 - 1) rtol = 1e-8
     # Root MSE of regress mpg weight foreign
     @test stored(gsreg("mpg weight foreign", auto), :rmse) ≈ 3.4071 atol = 5e-5
     # regress weight length, noconstant: Root MSE = 451.68, F(1, 73) = 3450.13, R2 = 0.9793, adjusted R2 = 0.9790

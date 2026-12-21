@@ -64,6 +64,16 @@
             Matrix(gap[:, [:invest]]), Int.(gap.firm), Int.(gap.year))
         @test size(differences, 1) == 4 * 19 - 2
         @test count(has_lag) == 4 * 18 - 3
+        # times that are not whole numbers cannot show a period that every panel misses
+        text = transform(grunfeld, :year => ByRow(string) => :year)
+        @test_throws GlobalSearchRegression.TIME_NOT_INTEGER gsreg(equation, text; fe..., residualtests = true)
+        @test isfinite(stored(gsreg(equation, text; fe..., paneltests = true), :bplmtest))
+        # NaN in the time or the panel stops, as in the covariates
+        for column in (:year, :firm)
+            broken = copy(grunfeld)
+            broken[10, column] = NaN
+            @test_throws GlobalSearchRegression.NON_FINITE_DATA gsreg(equation, broken; fe...)
+        end
         repeated = vcat(grunfeld, grunfeld[1:1, :])
         @test_throws GlobalSearchRegression.REPEATED_TIME_IN_PANEL gsreg(equation, repeated; fe..., tests...)
     end

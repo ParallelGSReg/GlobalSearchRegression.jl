@@ -17,6 +17,9 @@
         @test stored(r, :foreign_bstd) ≈ 0.0679238 rtol = rtol
         @test stored(r, :_cons_bstd) ≈ 0.0234535 rtol = rtol
         @test stored(r, :foreign_t) ≈ 3.62 atol = 5e-3
+        # F(1, 72) = 13.13: the Wald F of the robust covariance, here the square of t
+        @test stored(r, :F) ≈ 13.13 atol = 5e-3
+        @test stored(r, :F) ≈ stored(r, :foreign_t)^2 rtol = rtol
         # xtreg i f c if firm != 2, fe (Baum 2001)
         r = gsreg("invest value capital", copy(grunfeld); fe..., method = method)
         @test stored(r, :value_b) ≈ 0.1065863 rtol = rtol
@@ -39,5 +42,35 @@
         r = gsreg("invest value capital", copy(grunfeld); fe..., vce = vce, method = "qr_64")
         @test stored(r, :value_bstd) ≈ sqrt(V[1, 1]) rtol = 1e-8
         @test stored(r, :capital_bstd) ≈ sqrt(V[2, 2]) rtol = 1e-8
+        # xtreg, fe vce(cluster) prints the Wald F of the slopes, without the constant
+        @test stored(r, :F) ≈ f.b[1:2]' * (V[1:2, 1:2] \ f.b[1:2]) / 2 rtol = 1e-8
+        # without ttest the standard errors are not stored, but F is the same
+        @test stored(gsreg("invest value capital", copy(grunfeld); fe..., ttest = false, vce = vce, method = "qr_64"), :F) ≈
+            stored(r, :F) rtol = 1e-8
     end
+    # with fewer clusters than slopes the covariance of the slopes is singular: Stata leaves F out
+    two = filter(:firm => in(unique(grunfeld.firm)[1:2]), grunfeld)
+    @test isnan(stored(gsreg("invest value capital", two; fe..., vce = "cluster", method = "qr_64"), :F))
+
+    @testset "large covariates, $method" for method in ("svd_32", "svd_16", "qr_16")
+        # SVD in low precision with a covariate a hundred times longer than the constant, and the
+        # bread of the sandwich, whose entries overflow Float16
+        rng = MersenneTwister(4)
+        data = DataFrame(x = 10 .* randn(rng, 1000), z = randn(rng, 1000))
+        data.y = 1 .+ 0.1 .* data.x .+ data.z .+ randn(rng, 1000)
+        rtol = endswith(method, "32") ? 1e-4 : 2e-2
+        for vce in (nothing, "robust")
+            r = gsreg("y x z", data; ttest = true, vce = vce, method = method)
+            exact = gsreg("y x z", data; ttest = true, vce = vce, method = "qr_64")
+            @test stored(r, :x_bstd) ≈ stored(exact, :x_bstd) rtol = rtol
+            @test stored(r, :x_b) ≈ stored(exact, :x_b) rtol = rtol
+        end
+    end
+    # svd_32 fits as qr_64 when a covariate is in the millions; factoring the columns as they are lost
+    # the fifth digit of sse, 1043.688 against 1043.676
+    w, z = randn(MersenneTwister(3), 1000) .* 1e6, randn(MersenneTwister(7), 1000)
+    data = DataFrame(w = w, z = z, y = 1 .+ w ./ std(w) .+ 0.2 .* z .+ randn(MersenneTwister(8), 1000))
+    svd32, qr64 = gsreg("y w z", data; method = "svd_32"), gsreg("y w z", data; method = "qr_64")
+    @test svd32.bestresult[svd32.header[:index]] == qr64.bestresult[qr64.header[:index]]
+    @test stored(svd32, :sse) ≈ stored(qr64, :sse) rtol = 1e-6
 end

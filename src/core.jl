@@ -122,7 +122,7 @@ end
                                         )
 
     b, er, er2, sse, var_er, rmse,
-    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+    r2, F, bstd, rmseout            =   GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
                                         intercept
@@ -143,7 +143,7 @@ end
 
 GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            ncoef, sse, r2, F, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
                             anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
@@ -191,7 +191,7 @@ end
                                         )
 
     b, er, er2, sse, var_er, rmse,
-    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+    r2, F, bstd, rmseout            =   GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
                                         intercept
@@ -208,7 +208,7 @@ end
 
 GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            ncoef, sse, r2, F, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
                             anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
@@ -256,7 +256,7 @@ end
                                         )
 
     b, er, er2, sse, var_er, rmse,
-    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+    r2, F, bstd, rmseout            =   GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
                                         intercept
@@ -274,7 +274,7 @@ end
 
 GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            ncoef, sse, r2, F, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
                             anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 
@@ -322,7 +322,7 @@ end
                                         )
 
     b, er, er2, sse, var_er, rmse,
-    r2, bstd, rmseout               =   GSPR_main_estimation_block(
+    r2, F, bstd, rmseout            =   GSPR_main_estimation_block(
                                         depvar_data, expvars_data, depvar_out, expvars_out,
                                         nobs, ncoef, met, ttest, outsample, vce, panel_id_column, df_e,
                                         intercept
@@ -336,7 +336,7 @@ end
 
 GSPR_store_results!(results, outsample, ttest, residualtests, panel_id, time, paneltests,
                             criteria, order, rmseout, expvars, fixedvars, cols, b, bstd, nobs,
-                            ncoef, sse, r2, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
+                            ncoef, sse, r2, F, rmse, jbtest, wtest, panelwtest, bgtest, wootest,
                             anovastatistic, bplm, header, datatype, df_e, intercept
                             )
 

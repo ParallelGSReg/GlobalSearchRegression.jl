@@ -90,12 +90,11 @@
         held_out = gsreg("mpg weight", dated; options..., outsample = 1)
         f = textbook_fit(auto.mpg[1:n-1], [auto.weight[1:n-1] ones(n - 1)])
         @test stored(held_out, :rmseout) ≈ abs(auto.mpg[n] - auto.weight[n] * f.b[1] - f.b[2]) rtol = 1e-8
-        # Breusch-Godfrey leaves it out, with the first period
+        # Breusch-Godfrey leaves it out, with the first period and period 6, whose previous one is missing
         f = textbook_fit(auto.mpg, [auto.weight ones(n)])
-        order = [5; 1:4; 6:n]
-        rows, lags = order[3:end], order[2:end-1]
-        aux = textbook_fit(f.e[rows], [auto.weight[rows] ones(n - 2) f.e[lags]])
-        @test stored(r, :corrtest) ≈ ccdf(Chisq(1), (n - 2) * (1 - aux.sse / sum(abs2, f.e[rows]))) rtol = 1e-6
+        rows = [2:4; 7:n]
+        aux = textbook_fit(f.e[rows], [auto.weight[rows] ones(n - 3) f.e[rows .- 1]])
+        @test stored(r, :corrtest) ≈ ccdf(Chisq(1), (n - 3) * (1 - aux.sse / sum(abs2, f.e[rows]))) rtol = 1e-6
     end
 
     @testset "a matrix is sorted like a DataFrame" begin

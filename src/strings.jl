@@ -34,6 +34,7 @@ NON_FINITE_CRITERION = "A selected criterion is not finite for some models: the 
 OUTSAMPLE_PANEL_HIGHER_VALUE = "outsample parameter is too high: every panel needs at least outsample + 2 observations"
 REPEATED_TIME_IN_PANEL = "repeated time values within a panel: residualtests and paneltests need one observation per panel and period"
 NO_COVARIATES = "the equation needs a dependent variable and at least one covariate"
+TIME_NOT_INTEGER = "with panel_id, the serial correlation test needs the time as whole numbers (a year, or a count of months or quarters), to find the periods that are missing. Convert dates or text to such a number, or leave residualtests out"
 NON_FINITE_DATA = "the selected variables have NaN or infinite values. Use missing for the values to leave out"
 CONSTANT_DEPENDENT_VARIABLE = "the dependent variable does not vary"
 DATA_OVERFLOWS_PRECISION = "the data has values that the precision of the method cannot represent. Use a _32 or _64 method"

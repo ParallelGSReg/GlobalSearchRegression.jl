@@ -55,6 +55,64 @@
         @test 0 < stored(r, :corrtest) < 1
     end
 
+    @testset "residuals in the billions, $method" for method in ("qr_32", "cho_32")
+        # the fourth powers and the squared squares of the residuals overflow Float32
+        rng = MersenneTwister(2)
+        cross = DataFrame(x = randn(rng, 300))
+        cross.y = (1 .+ cross.x .+ randn(rng, 300)) .* 1e9
+        panel = DataFrame(id = repeat(1:10, inner = 30), t = repeat(1:30, 10), x = randn(rng, 300))
+        panel.y = (1 .+ panel.x .+ randn(rng, 300) .* panel.id) .* 3e9
+        fe = (; estimator = "ols_fe", panel_id = :id, time = :t)
+        for (data, options) in ((cross, (;)), (panel, fe))
+            r = gsreg("y x", data; options..., residualtests = true, method = method)
+            exact = gsreg("y x", data; options..., residualtests = true, method = "qr_64")
+            for test in (:normtest, :hettest)
+                @test stored(r, test) ≈ stored(exact, test) rtol = 1e-2 atol = 1e-12
+            end
+        end
+    end
+
+    # a panel with a small variance is tested whatever the size of the others: four panels with errors
+    # of sd 1, and one of sd 2000 that does not move the slope
+    rng = MersenneTwister(6)
+    panels = DataFrame(id = repeat(1:5, inner = 20), t = repeat(1:20, 5), x = randn(rng, 100))
+    panels.x[panels.id .== 5] .= 0
+    panels.y = panels.x .+ randn(rng, 100) .* [1, 1, 1, 1, 2000][panels.id]
+    f = textbook_fit(panels.y, [panels.x (panels.id .== (1:5)')])
+    wald = sum(1:5) do i
+        e2 = f.e[panels.id .== i] .^ 2
+        (mean(e2) - f.sse / 100)^2 / (sum(abs2, e2 .- mean(e2)) / 20 / 19)
+    end
+    r = gsreg("y x", panels; estimator = "ols_fe", panel_id = :id, time = :t, residualtests = true, method = "qr_64")
+    @test stored(r, :hettest) ≈ ccdf(Chisq(5), wald) rtol = 1e-6 atol = 1e-300
+    @test stored(r, :hettest) < 1e-10      # skipping the four small panels gave 0.37
+
+    @testset "Breusch-Godfrey with gaps" begin
+        # er[t] on the covariates and er[t - 1], over the rows whose previous period is in the sample
+        rng = MersenneTwister(5)
+        u = accumulate((a, ε) -> 0.6a + ε, randn(rng, 60))
+        series = DataFrame(t = 1:60, x = randn(rng, 60))
+        series.y = allowmissing(series.x .+ u)
+        series.y[[20, 41]] .= missing      # two rows dropped: the rows after them have no lag
+        kept = filter(:y => !ismissing, series)
+        fit = textbook_fit(Float64.(kept.y), [kept.x ones(58)])
+        lagged = [i for i in 2:58 if kept.t[i] - kept.t[i - 1] == 1]
+        aux = textbook_fit(fit.e[lagged], [kept.x[lagged] ones(length(lagged)) fit.e[lagged .- 1]])
+        statistic = length(lagged) * (1 - aux.sse / sum(abs2, fit.e[lagged]))
+        r = gsreg("y x", series; time = :t, residualtests = true, method = "qr_64")
+        @test length(lagged) == 55
+        @test stored(r, :corrtest) ≈ ccdf(Chisq(1), statistic) rtol = 1e-6
+        # without the time of the dropped rows, the gap is still there
+        @test stored(gsreg("y x", series[[1:19; 21:40; 42:60], :]; time = :t, residualtests = true, method = "qr_64"), :corrtest) ≈
+            stored(r, :corrtest) rtol = 1e-6
+        # every second row dropped: no row has a lag, and there is nothing to test
+        series.y[2:2:end] .= missing
+        @test isnan(stored(gsreg("y x", series; time = :t, residualtests = true), :corrtest))
+        # times that are not whole numbers order the rows, and a dropped row still leaves a gap
+        text = transform(series, :t => ByRow(t -> string(1000 + t)) => :t)
+        @test isnan(stored(gsreg("y x", text; time = :t, residualtests = true), :corrtest))
+    end
+
     # xttest3 skips the panels with one or two observations, but counts them in the degrees of freedom
     for extra in (1, 2)
         added = DataFrame(firm = 9, year = 1:extra, invest = [5.0, 90.0][1:extra], value = [30.0, 10.0][1:extra], capital = [1.0, 7.0][1:extra])
