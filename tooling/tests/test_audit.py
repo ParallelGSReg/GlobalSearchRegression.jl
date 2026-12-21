@@ -80,6 +80,19 @@ class Rounds(unittest.TestCase):
         self.assertEqual(audit.verdict(record, "passed"), "Ready to merge")
         self.assertIn("running", audit.verdict(record, "running"))
 
+    def test_a_finding_for_an_issue_closes_when_fixed_and_otherwise_stays_for_an_issue(self) -> None:
+        old = finding(pre_existing=True), finding(title="cp", pre_existing=True)
+        first, _ = audit.merge(EMPTY, brief(), result(*old))
+        followed = [
+            {"id": "A1", "status": "fixed", "note": "abc1234"},
+            {"id": "A2", "status": "open", "note": ""},
+        ]
+        record, _ = audit.merge(first, brief(2), result(followed=followed))
+        self.assertEqual(statuses(record), {"A1": "fixed", "A2": "issue"})
+        self.assertEqual(audit.verdict(record, "passed"), "Ready to merge")
+        places = "src/a.jl:5; src/b.jl:7-9, README.md:3"
+        self.assertEqual(audit.touched_files(places), {"src/a.jl", "src/b.jl", "README.md"})
+
     def test_an_incomplete_round_is_never_clean_and_does_not_move_the_mark(self) -> None:
         record, _ = audit.merge(EMPTY, brief(), result(missing=["2-numbers"]))
         self.assertIn("Partly audited", audit.verdict(record, "passed"))

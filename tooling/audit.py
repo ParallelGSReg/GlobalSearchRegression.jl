@@ -125,6 +125,11 @@ def touches(places: str, changed: dict[str, list[list[int]]]) -> bool:
     return False
 
 
+def touched_files(places: str) -> set[str]:
+    """The files named in `path:line` places."""
+    return set(re.findall(r"([\w./-]+):\d+", places))
+
+
 def merge(record: Record, brief: Record, result: Record) -> tuple[Record, list[str]]:
     """The record after this round, and what was left out of it with the reason."""
     items = [dict(item) for item in record["items"]]
@@ -135,6 +140,9 @@ def merge(record: Record, brief: Record, result: Record) -> tuple[Record, list[s
         item = by_id.get(update.get("id"))
         if item and update.get("status") in {"open", "fixed", "accepted"}:
             if item["status"] == "check" and update["status"] == "open" and not update.get("settled"):
+                continue
+            # A finding that was there before stays for an issue until the change fixes it.
+            if item["status"] == "issue" and update["status"] == "open":
                 continue
             item["status"] = update["status"]
             item["note"] = update.get("note") or ""
@@ -323,7 +331,11 @@ def start(target: str, full: bool) -> int:
 
     round_number = record["round"] + 1
     new_comments = [c for c in brief["comments"] if c["date"] > record["date"]]
-    follow = [i for i in record["items"] if i["status"] in {"open", "check"}]
+    # A finding for an issue is followed too when the change touches one of its files: it may fix it.
+    touched = [
+        i for i in record["items"] if i["status"] == "issue" and touched_files(i["where"]) & set(changed)
+    ]
+    follow = [i for i in record["items"] if i["status"] in {"open", "check"}] + touched
     profiles = (ALL if target == "main" else route(list(changed))) if changed else []
     files = {int(p.name[0]): f"{PROFILE_DIR}/{p.name}" for p in sorted((ROOT / PROFILE_DIR).glob("*.md"))}
     brief |= {

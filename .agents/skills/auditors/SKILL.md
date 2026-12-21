@@ -19,7 +19,7 @@ before each round and updates it after.
 | | First round | Each later round |
 |---|---|---|
 | Reads | The whole change | What changed since the last round |
-| Pending findings | | Checked one by one: fixed, accepted or still open |
+| Pending findings | | Checked one by one: fixed, accepted or still open. One for an issue is checked when the change touches its files, and stays for an issue unless it is fixed |
 | A new finding counts | When it is high or medium | Only if a line changed since then causes it, or if it is high |
 | Comments | Not repeated | Read again: a maintainer can close a finding with a reply |
 | Nothing changed | | No agent runs, and the record is shown |
