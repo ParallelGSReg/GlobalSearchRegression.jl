@@ -1,7 +1,7 @@
 name: Tests
 
 # The package's test suite (test/runtests.jl, Aqua included) on the oldest and the newest Julia it
-# supports, and on Apple Silicon. It replaces the Travis CI build, which stopped running when
+# supports, on Apple Silicon and on Windows. It replaces the Travis CI build, which stopped running when
 # travis-ci.org closed. Each job resolves its own Manifest: the package commits none. So a new release
 # of a dependency or of Julia can break it with no commit here, and the weekly run is what notices.
 
@@ -34,9 +34,11 @@ jobs:
         version: ["lts", "1"]
         os: [ubuntu-latest]
         include:
-          # Apple Silicon is where the FP16 benchmarks run.
+          # Apple Silicon (macos-latest runs on M-series chips) is where the FP16 benchmarks run.
           - version: "1"
             os: macos-latest
+          - version: "1"
+            os: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

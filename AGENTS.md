@@ -143,8 +143,8 @@ index), yamllint, Ruff on `tooling/`, `check-agents`, `check-pins` and the tests
 ([guardrail 8](.agents/rules/architecture-guardrails.md)).
 
 **CI.** `tests.yaml` runs the test suite on the LTS and the latest Julia on Linux, and the latest
-on macOS (Apple Silicon), also every Monday, since a release of a dependency can break the package with
-no commit here; one job sends the coverage to Codecov, which never blocks. `code-quality.yaml` runs
+on macOS (Apple Silicon) and Windows, also every Monday, since a release of a dependency can break
+the package with no commit here; one job sends the coverage to Codecov, which never blocks. `code-quality.yaml` runs
 MegaLinter on pull requests and blocks only on the linters [`.mega-linter.yml`](.mega-linter.yml) lists.
 `checks.yaml` runs `make check` and a gitleaks scan of the whole history.
 `pr-text.yaml` runs the attribution check on every commit message of the PR, its title and its
