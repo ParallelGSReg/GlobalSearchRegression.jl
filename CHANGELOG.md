@@ -58,6 +58,7 @@ larger than the others.
 - `time` and `panel_id` as strings, and `nothing` for any option.
 - The arguments of the caller are no longer modified or sorted.
 - The search after `rmprocs`, and CSV names without the `.csv` extension.
-- On Windows, a search after `Random.seed!`, or in a new `@testset`, could stop with `mmap: Access is
-  denied`, because it drew the name of the shared memory of an earlier one.
+- On Windows, a search after `Random.seed!`, or in a new `@testset`, drew the name of the shared memory
+  of an earlier one: it stopped with `mmap: Access is denied`, or wrote its results over the earlier
+  ones. The results are now copied out of the shared memory.
 - The package loads on Julia 1.6 and 1.7; version 1.0.9 needs Julia 1.8, although it did not say so.

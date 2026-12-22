@@ -481,7 +481,8 @@ function proc!(result::GSRegResult)
             end
         end
     end
-    result.results = Array(presults)
+    # Array(::SharedArray) is the shared memory itself: copy it, so that no later search can write there
+    result.results = copy(sdata(presults))
     finalize(presults)    # release the shared memory in every process now, not at the next collection
     finalize(pdata)
     if :cp in result.criteria
