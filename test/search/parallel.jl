@@ -18,10 +18,13 @@
         @test isequal(panel_search(p), panel_reference)
     end
     # the same seed before each search gives the shared memory the same name: the first one has to be gone
+    # and the results of the first one are its own: a later search of the same size does not write there
     seeded(f) = (Random.seed!(1); f())
-    small = seeded(() -> gsreg("mpg weight", auto; method = "qr_32", parallel = 2).results)
+    first_search = seeded(() -> gsreg("mpg weight", auto; method = "qr_32", parallel = 2))
+    kept = copy(first_search.results)
     @test isequal(seeded(() -> search(2)), reference)
-    @test isequal(seeded(() -> gsreg("mpg weight", auto; method = "qr_32", parallel = 2).results), small)
+    seeded(() -> gsreg("mpg length", auto; method = "qr_32", parallel = 2))
+    @test isequal(first_search.results, kept)
     # worker ids with a gap, as rmprocs leaves them
     rmprocs(first(workers()))
     @test first(workers()) > 2
