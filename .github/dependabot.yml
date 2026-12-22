@@ -1,0 +1,18 @@
+---
+# GitHub Actions and the pre-commit hooks; the Julia dependencies are CompatHelper's
+# (.github/workflows/compat-helper.yaml). The cooldown keeps updates to releases at least two weeks
+# old, the same rule used when pinning by hand.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 14
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 14

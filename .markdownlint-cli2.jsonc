@@ -1,0 +1,14 @@
+{
+  // Rules live in .markdownlint.json; MD013 (long prose lines and wide tables are fine) and MD060
+  // (table pipe spacing) are off there, and MD033 allows <sup> (the footnote marks of the README).
+  "ignores": [
+    // Frozen archives: the code and data behind the published tables and the JuliaCon paper.
+    "Reproducibility/**",
+    "paper/**",
+    "docs/build/**",
+    // The licence text is legal prose, kept as written.
+    "LICENSE.md",
+    // Templates hold <placeholders> that read as inline HTML.
+    ".agents/skills/*/templates/**"
+  ]
+}

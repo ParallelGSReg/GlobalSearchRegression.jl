@@ -1,0 +1,93 @@
+# The single list of checks. The commit hook, `make check` and CI (checks.yaml) all run this file,
+# so a commit that passes here passes there. Install the hooks once with `make setup`.
+# Bump revs with `pre-commit autoupdate` (pick releases at least two weeks old); Dependabot proposes
+# the updates. The Julia test suite (Aqua included) runs with `make test` and in tests.yaml, not
+# here: it takes minutes.
+
+default_install_hook_types: [pre-commit, commit-msg]
+# Hooks run at the pre-commit stage unless they say otherwise; only the attribution check runs on
+# the commit message.
+default_stages: [pre-commit]
+
+# Frozen archives: the code and data behind the published tables and the JuliaCon paper. They
+# reproduce published results, so they are never reformatted.
+exclude: ^(Reproducibility|paper)/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.30.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.23.3
+    hooks:
+      - id: markdownlint-cli2
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: check-agents
+        name: agent pointers in sync with .agents/
+        entry: python3 tooling/sync_agents.py --check
+        language: system
+        pass_filenames: false
+        files: ^(\.agents/|\.claude/skills/|\.github/(skills|instructions)/|\.cursor/rules/|tooling/sync_agents\.py$)
+      - id: check-docs
+        name: docs links and anchors
+        entry: python3 tooling/check_docs.py
+        language: system
+        pass_filenames: false
+        files: \.md$|^tooling/check_docs\.py$
+      - id: check-pins
+        name: a version written in two files is the same in both
+        entry: python3 tooling/check_pins.py
+        language: system
+        pass_filenames: false
+        files: ^(\.agents/|\.github/workflows/|\.pre-commit-config\.yaml$|Makefile$|Project\.toml$|CHANGELOG\.md$|tooling/check_pins\.py$)
+      - id: test-tooling
+        name: tests of the repo's scripts and of the auditors' workflow
+        entry: python3 -m unittest discover -s tooling/tests
+        language: system
+        pass_filenames: false
+        files: ^(tooling/|\.agents/|AGENTS\.md$|docs/adr/)
+      - id: no-tool-attribution
+        name: no tool attribution in the commit message
+        entry: python3 tooling/check_commit_msg.py
+        language: system
+        stages: [commit-msg]
