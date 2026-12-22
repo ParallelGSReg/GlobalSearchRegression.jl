@@ -27,6 +27,7 @@ larger than the others.
 | `corrtest` without `panel_id` (Breusch-Godfrey) | All, up to 1.0.9 | With a gap in the time variable, it took the row before as the previous period |
 | `normtest` and `hettest` with the `_32` and `_16` methods, the default included | All, up to 1.0.9 | With residuals of about 10⁹ or more, the sums of powers overflowed and the p-value was 0 or `NaN` |
 | `svd_32` and `svd_16` | All, up to 1.0.9 | With a covariate much larger than the others, such as one in the millions, the fit lost precision and the best model could be another one |
+| `results` on Windows, after another search with the same seed | All, up to 1.0.9 | A later search after `Random.seed!` that was not larger reused the shared memory of the earlier one and wrote its own results over them, with no error. `bestresult`, the averages and an ordered `results` were copies, and were right |
 | `_16` methods | 1.0.7 to 1.0.9 | With many models or observations, the best model could be the first one, whatever the data |
 
 ### Changed on purpose
@@ -58,7 +59,6 @@ larger than the others.
 - `time` and `panel_id` as strings, and `nothing` for any option.
 - The arguments of the caller are no longer modified or sorted.
 - The search after `rmprocs`, and CSV names without the `.csv` extension.
-- On Windows, a search after `Random.seed!`, or in a new `@testset`, drew the name of the shared memory
-  of an earlier one: it stopped with `mmap: Access is denied`, or wrote its results over the earlier
-  ones. The results are now copied out of the shared memory.
+- On Windows, a search after `Random.seed!`, or in a new `@testset`, could stop with `mmap: Access is
+  denied`.
 - The package loads on Julia 1.6 and 1.7; version 1.0.9 needs Julia 1.8, although it did not say so.
