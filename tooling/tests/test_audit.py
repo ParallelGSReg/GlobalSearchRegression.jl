@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -128,6 +129,23 @@ class Comment(unittest.TestCase):
     def test_a_stranger_cannot_write_the_record(self) -> None:
         body = audit.write_record(EMPTY | {"round": 3})
         self.assertEqual(audit.read_record([self.comment(body, "NONE")])[0]["round"], 0)
+
+
+class LocalCopy(unittest.TestCase):
+    def test_a_round_not_posted_is_kept_here_and_wins_over_an_older_comment(self) -> None:
+        shared = EMPTY | {"round": 2, "date": "2026-12-20T10:00:00Z"}
+        later = EMPTY | {"round": 3, "date": "2026-12-21T10:00:00Z"}
+        with tempfile.TemporaryDirectory() as folder:
+            store, audit.STORE = audit.STORE, Path(folder)
+            try:
+                self.assertIsNone(audit.read_local("PR #14"))
+                audit.save_local("PR #14", later)
+                self.assertEqual(audit.read_local("PR #14"), later)
+                self.assertEqual(audit.newer(shared, audit.read_local("PR #14")), later)
+                self.assertEqual(audit.newer(later | {"items": [1]}, later)["items"], [1])
+                self.assertEqual(audit.newer(shared, None), shared)
+            finally:
+                audit.STORE = store
 
 
 class Routing(unittest.TestCase):

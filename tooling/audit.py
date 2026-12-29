@@ -12,7 +12,8 @@ Usage:
     python3 tooling/audit.py start <PR number | branch | main> [--full]
         Write the brief the auditors read, and print the arguments of the workflow.
     python3 tooling/audit.py finish <brief> <result> [--post]
-        Join the result with the record and print the report. --post updates the comment of the PR.
+        Join the result with the record, keep it in ~/.gsr-audit and print the report. --post also
+        updates the comment of the PR. start takes the later of that copy and the comment.
 
 Needs gh and git. Stdlib only.
 """
@@ -22,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,6 +36,8 @@ PROFILE_DIR = ".agents/skills/auditors/profiles"
 MARKER = "<!-- audit-record "
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 NOT_AUDITED = ("Reproducibility/", "paper/")
+# A copy of every record, kept on this machine whether or not it was posted. Tests point it elsewhere.
+STORE = Path(os.environ.get("GSR_AUDIT_STORE") or Path.home() / ".gsr-audit")
 
 # One auditor per profile. The first round, the only one that reads everything, reads it twice.
 ALL = [1, 2, 3]
@@ -92,6 +96,29 @@ def read_record(comments: list[Record]) -> tuple[Record, int]:
             text = body.split(MARKER, 1)[1].split(" -->", 1)[0]
             return json.loads(text), int(comment["id"])
     return {"round": 0, "head": "", "date": "", "items": [], "dismissed": []}, 0
+
+
+def slug(target: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]+", "-", target).strip("-").lower()
+
+
+def read_local(target: str) -> Record | None:
+    path = STORE / f"{slug(target)}.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def save_local(target: str, record: Record) -> Path:
+    STORE.mkdir(parents=True, exist_ok=True)
+    path = STORE / f"{slug(target)}.json"
+    path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+    return path
+
+
+def newer(shared: Record, local: Record | None) -> Record:
+    """The later of the record on the PR and the copy here: a round finished without --post is only here."""
+    if local and (local["round"], local["date"]) > (shared["round"], shared["date"]):
+        return local
+    return shared
 
 
 def write_record(record: Record) -> str:
@@ -293,6 +320,7 @@ def start(target: str, full: bool) -> int:
     else:
         head = run("git", "rev-parse", target).strip()
         origin = run("git", "merge-base", "origin/main", head).strip()
+    record = newer(record, read_local(brief["target"]))
 
     since = origin
     if record["head"] and not full:
@@ -308,6 +336,9 @@ def start(target: str, full: bool) -> int:
         # What a merge of main brought is not part of the change.
         own = set(run("git", "diff", "--name-only", origin, head).split("\n"))
         changed = {p: h for p, h in hunks(run("git", "diff", "-U0", since, head)).items() if p in own}
+    elif since:
+        # main, after an earlier round: what moved since then.
+        changed = hunks(run("git", "diff", "-U0", since, head))
     else:
         changed = {p: [[1, 10**6]] for p in run("git", "ls-tree", "-r", "--name-only", head).split()}
     changed = {p: h for p, h in changed.items() if not p.startswith(NOT_AUDITED)}
@@ -335,7 +366,7 @@ def start(target: str, full: bool) -> int:
     # One stable folder per repo and target, outside the repo.
     folder = Path(tempfile.gettempdir()) / "gsr-audit"
     folder.mkdir(exist_ok=True)
-    path = folder / f"{re.sub(r'[^A-Za-z0-9]+', '-', brief['target']).strip('-').lower()}.json"
+    path = folder / f"{slug(brief['target'])}.json"
     path.write_text(json.dumps(brief, ensure_ascii=False, indent=1), encoding="utf-8")
     if round_number > 1 and not changed and not (new_comments and follow):
         print(report({"complete": True} | record, brief["checks"]))
@@ -373,6 +404,7 @@ def finish(brief_path: str, result_path: str, post: bool) -> int:
     print(text)
     print(f"\nRefuted: {len(record['dismissed']) - len(brief['record']['dismissed'])}. Left out:")
     print("\n".join(f"- {line}" for line in left_out) or "- nothing")
+    print(f"\nKept here: {save_local(brief['target'], record)}")
     if post and brief["pr"]:
         body = Path(brief_path).with_suffix(".md")
         body.write_text(f"{text}\n\n{write_record(record)}\n", encoding="utf-8")

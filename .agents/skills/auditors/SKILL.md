@@ -13,8 +13,8 @@ bringing up something new each time.
 
 ## Rounds
 
-The record of a PR is one comment on it, with numbered findings (A1, A2…). `tooling/audit.py` reads it
-before each round and updates it after.
+The record of a PR is one comment on it, with numbered findings (A1, A2…), and a copy on the machine that
+ran the round. `tooling/audit.py` reads it before each round and updates it after.
 
 | | First round | Each later round |
 |---|---|---|
@@ -51,15 +51,18 @@ It runs when the user asks, never on each push. The target is a PR number, a bra
    python3 tooling/audit.py finish <brief> <result>
    ```
 
-   It prints the report and what was left out. `--post` also updates the comment of the PR. It is public,
-   so the first time on a PR it needs the user's go-ahead.
+   It prints the report and what was left out, and keeps the record in `~/.gsr-audit/`. `--post` also
+   updates the comment of the PR. It is public, so the first time on a PR it needs the user's go-ahead.
+   `start` takes the later of that copy and the comment, so a round finished without `--post` is not lost.
+   `GSR_AUDIT_STORE` keeps the copies somewhere else, for a try.
 4. **Tell the user** the verdict and the pending findings, with the ones that change a number first. Do
    not fix or file anything until they ask. A finding "for an issue" goes through
    [`write-issue`](../write-issue/SKILL.md).
 
 A PR takes one auditor per profile it needs, up to three, and one refuter if they find something. The
 first round reads each profile twice, so it takes two to six auditors; a later round takes one to three,
-plus one for what is pending. A branch and `main` have no record, so each run on them is a first round.
+plus one for what is pending. A branch and `main` have only the copy on this machine: a later run there
+follows the one before it, on this machine only.
 
 ## What is left to CI
 
