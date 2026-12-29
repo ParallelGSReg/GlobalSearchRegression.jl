@@ -69,11 +69,11 @@ test('a later round follows the pending items and says where to look', async () 
 })
 
 test('the first round reads each profile twice, and a profile is missing only when both reads died', async () => {
-  const r = await run({ ...ARGS, passes: 2 }, (label) => (label === '2-numbers (read 2)' || label.startsWith('3-docs')
+  const r = await run({ ...ARGS, passes: 2 }, (label) => (label === '2-numbers (read 1)' || label.startsWith('3-docs')
     ? new Error('died')
     : { findings: [], not_covered: [] }))
   assert.deepEqual(Object.keys(r.prompts), ['2-numbers (read 1)', '2-numbers (read 2)', '3-docs (read 1)', '3-docs (read 2)'])
-  assert.match(r.prompts['2-numbers (read 1)'], /Another auditor reads the same change/)
+  assert.match(r.prompts['2-numbers (read 2)'], /Another auditor reads the same change/)
   assert.deepEqual(r.missing, ['3-docs'])
 })
 
