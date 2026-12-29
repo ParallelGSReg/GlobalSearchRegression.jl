@@ -24,12 +24,12 @@ async function run(args, reply) {
   return { ...result, prompts }
 }
 
-const ARGS = { brief: '/tmp/b.json', target: 'PR #1', round: 1, follow: [], auditors: [['p/2-numbers.md'], ['p/3-data.md', 'p/4-engine.md']] }
+const ARGS = { brief: '/tmp/b.json', target: 'PR #1', round: 1, follow: [], auditors: [['p/2-numbers.md'], ['p/3-docs.md']] }
 
 test('no findings need no refuter, and arguments can come as text', async () => {
   const r = await run(JSON.stringify(ARGS), () => ({ findings: [], not_covered: [] }))
   assert.deepEqual([r.findings, r.missing], [[], []])
-  assert.deepEqual(Object.keys(r.prompts), ['2-numbers', '3-data + 4-engine'])
+  assert.deepEqual(Object.keys(r.prompts), ['2-numbers', '3-docs'])
 })
 
 test('one refuter judges the findings of every auditor', async () => {
@@ -39,7 +39,7 @@ test('one refuter judges the findings of every auditor', async () => {
   })
   assert.deepEqual(r.findings.map((f) => [f.title, f.verdict, f.severity]), [
     ['2-numbers', 'confirmed', 'medium'], // a refuter never raises a severity
-    ['3-data + 4-engine', 'refuted', 'medium'],
+    ['3-docs', 'refuted', 'medium'],
   ])
 })
 
@@ -53,9 +53,9 @@ test('findings with one root cause are one, even when each names the other', asy
 test('an agent that died is missing, and what it left unjudged stays to check', async () => {
   const r = await run({ ...ARGS, round: 2, follow: ['A1'] }, (label) => {
     if (label === '2-numbers') return { findings: [finding('x')], not_covered: [] }
-    return label.startsWith('3-data') ? null : new Error('died')
+    return label === '3-docs' ? null : new Error('died')
   })
-  assert.deepEqual(r.missing, ['3-data + 4-engine', 'follow up', 'refuter'])
+  assert.deepEqual(r.missing, ['3-docs', 'follow up', 'refuter'])
   assert.equal(r.findings[0].verdict, 'unsettled')
 })
 
@@ -68,9 +68,18 @@ test('a later round follows the pending items and says where to look', async () 
   assert.match(r.prompts['1-request'], /Look only at the diff/)
 })
 
+test('the first round reads each profile twice, and a profile is missing only when both reads died', async () => {
+  const r = await run({ ...ARGS, passes: 2 }, (label) => (label === '2-numbers (read 2)' || label.startsWith('3-docs')
+    ? new Error('died')
+    : { findings: [], not_covered: [] }))
+  assert.deepEqual(Object.keys(r.prompts), ['2-numbers (read 1)', '2-numbers (read 2)', '3-docs (read 1)', '3-docs (read 2)'])
+  assert.match(r.prompts['2-numbers (read 1)'], /Another auditor reads the same change/)
+  assert.deepEqual(r.missing, ['3-docs'])
+})
+
 test('the manual links every profile and the profiles exist', () => {
   const skill = readFileSync(new URL('../../.agents/skills/auditors/SKILL.md', import.meta.url), 'utf8')
   const links = [...skill.matchAll(/\]\((profiles\/[^)]+)\)/g)].map((m) => m[1])
-  assert.equal(links.length, 7)
+  assert.equal(links.length, 3)
   for (const l of links) assert.ok(existsSync(new URL(`../../.agents/skills/auditors/${l}`, import.meta.url)), l)
 })

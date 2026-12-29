@@ -94,7 +94,7 @@ class Rounds(unittest.TestCase):
         self.assertEqual(audit.touched_files(places), {"src/a.jl", "src/b.jl", "README.md"})
 
     def test_an_incomplete_round_is_never_clean_and_does_not_move_the_mark(self) -> None:
-        record, _ = audit.merge(EMPTY, brief(), result(missing=["2-numbers"]))
+        record, _ = audit.merge(EMPTY, brief(), result(missing=["2-numbers-and-data"]))
         self.assertIn("Partly audited", audit.verdict(record, "passed"))
         self.assertEqual(record["head"], "")
 
@@ -132,14 +132,13 @@ class Comment(unittest.TestCase):
 
 class Routing(unittest.TestCase):
     def test_each_path_gets_its_profiles(self) -> None:
-        self.assertEqual(audit.route(["README.md"]), [1, 7])
-        self.assertEqual(audit.route(["src/utils.jl"]), [1, 2, 3, 4, 5, 6])
-        self.assertEqual(audit.route(["tooling/audit.py"]), [1, 6, 7])
+        self.assertEqual(audit.route(["README.md"]), [1, 3])
+        self.assertEqual(audit.route(["src/utils.jl"]), [1, 2])
+        self.assertEqual(audit.route(["test/estimators/vce.jl", "tooling/audit.py"]), [1, 2, 3])
+        self.assertEqual(audit.route(["paper/x.tex"]), [1])
         self.assertEqual(audit.route([]), [])
 
-    def test_a_small_change_gets_one_auditor_and_every_profile_has_a_file(self) -> None:
-        self.assertEqual(audit.group(audit.ALL, 10), [audit.ALL])
-        self.assertEqual(sorted(p for g in audit.group(audit.ALL, 5000) for p in g), audit.ALL)
+    def test_every_profile_has_a_file(self) -> None:
         files = sorted(int(p.name[0]) for p in (ROOT / audit.PROFILE_DIR).glob("*.md"))
         self.assertEqual(files, audit.ALL)
 

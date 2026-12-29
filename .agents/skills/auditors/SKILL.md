@@ -18,7 +18,7 @@ before each round and updates it after.
 
 | | First round | Each later round |
 |---|---|---|
-| Reads | The whole change | What changed since the last round |
+| Reads | The whole change, twice, by two auditors on their own | What changed since the last round, once |
 | Pending findings | | Checked one by one: fixed, accepted or still open. One for an issue is checked when the change touches its files, and stays for an issue unless it is fixed |
 | A new finding counts | When it is high or medium | Only if a line changed since then causes it, or if it is high |
 | Comments | Not repeated | Read again: a maintainer can close a finding with a reply |
@@ -42,8 +42,8 @@ It runs when the user asks, never on each push. The target is a PR number, a bra
    `--full` reads the whole change again, for a branch that was rewritten. The record stays.
 2. **Run the auditors.** In Claude Code, call the `Workflow` tool with
    `scriptPath: ".agents/skills/auditors/auditors.js"` and what `start` printed as `args`, unchanged. In
-   any other tool, do what the script says by hand: one review per entry of `auditors`, one for the items
-   of `follow`, and then a refuter in a fresh context for all the findings. Write the result with the
+   any other tool, do what the script says by hand: `passes` reviews per entry of `auditors`, each in a
+   fresh context, one for the items of `follow`, and then a refuter in a fresh context for all the findings. Write the result with the
    fields that [`auditors.js`](auditors.js) returns.
 3. **Finish**, with the brief that `start` named and the file with the result:
 
@@ -57,8 +57,9 @@ It runs when the user asks, never on each push. The target is a PR number, a bra
    not fix or file anything until they ask. A finding "for an issue" goes through
    [`write-issue`](../write-issue/SKILL.md).
 
-A PR takes one to four auditors, depending on what it touches and how much, and one refuter if they find
-something. A branch and `main` have no record, so each run on them is a first round.
+A PR takes one auditor per profile it needs, up to three, and one refuter if they find something. The
+first round reads each profile twice, so it takes two to six auditors; a later round takes one to three,
+plus one for what is pending. A branch and `main` have no record, so each run on them is a first round.
 
 ## What is left to CI
 
@@ -80,22 +81,30 @@ never "Ready to merge". For a branch without a PR, run `make check` and `make te
 
 - Fix it and run the next round, which checks that the scenario no longer happens.
 - Or reply on the PR with its number and the reason: "A3 stays, the plan removes that file in Stage 1".
-  Only the reply of someone with write access closes it.
+  Only the reply of someone with write access closes it, and a reason about the code counts only with the
+  line that makes it true.
 
 ## Profiles
 
-Each one has the criterion, what to read, what was found here before and what not to report. `route` in
-[`tooling/audit.py`](../../../tooling/audit.py) says which paths need which.
+Each one asks questions, and each question is followed by a defect it once caught or let through here.
+`route` in [`tooling/audit.py`](../../../tooling/audit.py) says which paths need which.
 
-| # | Profile | Looks for |
-|---|---------|-----------|
-| 1 | [Request and claims](profiles/1-request-and-claims.md) | A PR that does not do what was asked, or says what is not so |
-| 2 | [Numbers](profiles/2-numbers.md) | A statistic that is not Stata's, or that loses precision |
-| 3 | [Data and honest results](profiles/3-data-and-honest-results.md) | Real data that breaks it, or an unknown shown as a number |
-| 4 | [Engine](profiles/4-engine.md) | Workers, columns and files that do not match |
-| 5 | [API and users](profiles/5-api-and-users.md) | An upgrade that breaks a script, or a message that does not help |
-| 6 | [Tests](profiles/6-tests.md) | A test that passes with the bug |
-| 7 | [Docs, structure and CI](profiles/7-docs-structure-and-ci.md) | Docs, code and process that disagree |
+| # | Profile | Looks for | Runs |
+|---|---------|-----------|------|
+| 1 | [Request and users](profiles/1-request-and-users.md) | A PR that does not do what was asked or says what is not so, an upgrade that breaks a script, a text that leads a user wrong | Always |
+| 2 | [Numbers and data](profiles/2-numbers-and-data.md) | A number that is not Stata's, real data that breaks it, an engine that depends on the workers, a test that passes with the bug | When `src/`, `test/` or `benchmark/` change |
+| 3 | [Docs, structure and CI](profiles/3-docs-and-ci.md) | Docs, code and process that disagree | When anything else changes |
 
-When an audit misses a defect that shows up later, add it to "Found here before" of its profile. A new
-profile has to find what the others cannot: fewer of them are read better.
+When an audit misses a defect that shows up later, sharpen the question of the profile that should have
+found it, with the case as its example in one line. Add a question only when none is close, and a profile
+only when it finds what the others cannot.
+
+## Why it is built like this
+
+- **Few profiles.** Seven split what one reader has to hold together: a formula with the data that breaks
+  it and the test that should catch it, the code that writes a column with the code that reads it. Three
+  profiles keep each of those in one reader.
+- **Two reads in the first round.** Two reads of the same code never give the same list, and the first
+  round is the only one that reads everything: what it misses comes up later as a finding that was missed.
+- **A record, not a new list.** Each round starts from the one before, so a maintainer sees the same ids
+  until they close, not a new set of points on every run.

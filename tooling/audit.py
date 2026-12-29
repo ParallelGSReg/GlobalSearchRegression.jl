@@ -35,10 +35,9 @@ MARKER = "<!-- audit-record "
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 NOT_AUDITED = ("Reproducibility/", "paper/")
 
-# Profiles that share what they read go to the same auditor. A small change gets a single one.
-GROUPS = [[2], [3, 4], [1, 6], [5, 7]]
-SMALL = 400
-ALL = [1, 2, 3, 4, 5, 6, 7]
+# One auditor per profile. The first round, the only one that reads everything, reads it twice.
+ALL = [1, 2, 3]
+FIRST_ROUND_PASSES = 2
 
 Record = dict[str, Any]
 
@@ -62,26 +61,11 @@ def route(paths: list[str]) -> list[int]:
     for path in paths:
         if path.startswith(NOT_AUDITED):
             continue
-        if path.startswith("src/"):
-            profiles |= {2, 3, 4, 5, 6}
-        elif path.startswith("benchmark/"):
-            profiles |= {4}
-        elif path.startswith("test/"):
-            profiles |= {2, 6} if path.startswith("test/reference/") else {6}
-        elif path == "Project.toml":
-            profiles |= {5, 7}
-        elif path.startswith("tooling/"):
-            profiles |= {6, 7}
+        if path.startswith(("src/", "test/", "benchmark/")):
+            profiles |= {2}
         else:
-            profiles |= {7}
+            profiles |= {3}
     return sorted(profiles)
-
-
-def group(profiles: list[int], changed_lines: int) -> list[list[int]]:
-    if changed_lines <= SMALL:
-        return [profiles] if profiles else []
-    groups = [[p for p in g if p in profiles] for g in GROUPS]
-    return [g for g in groups if g]
 
 
 def hunks(diff: str) -> dict[str, list[list[int]]]:
@@ -327,7 +311,6 @@ def start(target: str, full: bool) -> int:
     else:
         changed = {p: [[1, 10**6]] for p in run("git", "ls-tree", "-r", "--name-only", head).split()}
     changed = {p: h for p, h in changed.items() if not p.startswith(NOT_AUDITED)}
-    lines = sum(last - first + 1 for h in changed.values() for first, last in h)
 
     round_number = record["round"] + 1
     new_comments = [c for c in brief["comments"] if c["date"] > record["date"]]
@@ -363,7 +346,8 @@ def start(target: str, full: bool) -> int:
         "target": brief["target"],
         "round": round_number,
         "follow": [i["id"] for i in follow],
-        "auditors": [[files[p] for p in g] for g in group(profiles, lines)],
+        "auditors": [[files[p]] for p in profiles],
+        "passes": FIRST_ROUND_PASSES if round_number == 1 else 1,
     }
     print(json.dumps(arguments, ensure_ascii=False))
     return 0

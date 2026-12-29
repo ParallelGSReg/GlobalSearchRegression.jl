@@ -3,7 +3,7 @@ export const meta = {
   description: 'Audit a change with read-only auditors, follow up on what earlier rounds left pending, and have one strict refuter judge every new finding',
   whenToUse: 'On request only. `python3 tooling/audit.py start` prints its arguments, and `finish` takes its result.',
   phases: [
-    { title: 'Audit', detail: 'one auditor per group of profiles, and one for what is pending' },
+    { title: 'Audit', detail: 'one auditor per profile, read twice in the first round, and one for what is pending' },
     { title: 'Refute', detail: 'one refuter for all the new findings' },
   ],
 }
@@ -11,7 +11,7 @@ export const meta = {
 // SKILL.md, next to this file, is the manual. Everything that needs no judgement (the routing, what is
 // new, the verdict) is in tooling/audit.py. Tests: tooling/tests/auditors.test.mjs.
 
-const { brief, target, round = 1, follow = [], auditors = [] } = typeof args === 'string' ? JSON.parse(args) : args
+const { brief, target, round = 1, follow = [], auditors = [], passes = 1 } = typeof args === 'string' ? JSON.parse(args) : args
 
 const RULES = `You audit GlobalSearchRegression.jl, a Julia package of all-subset regression whose reference is Stata (current directory). Target: ${target}, round ${round}.
 
@@ -61,7 +61,7 @@ const auditTask = (profiles) => `${RULES}
 
 Apply these profiles. Read each file in full first:
 ${profiles.map((p) => `- ${p}`).join('\n')}
-
+${passes > 1 ? '\nAnother auditor reads the same change with the same profiles, on its own: two reads find more than one. Choose your own order.\n' : ''}
 Report only what should stop this merge:
 - high: a wrong number, lost data, a broken public call, a security hole.
 - medium: a behavior change nobody stated, a changed number without proof, or docs that make a user get a wrong result or a failed call.
@@ -79,7 +79,7 @@ const followTask = `${RULES}
 Do not look for anything new. For each of these items of the record, and only these, say how it stands on the head: ${follow.join(', ')}.
 - fixed: the scenario no longer happens. Check it as it was found, running it when you can; a commit that says so is not enough.
 - accepted: a maintainer replied, in a comment of the brief, that it stays as it is. Quote the reason.
-- open: anything else. If a comment disputes it with an argument, check the argument: when it is right the item is accepted.`
+- open: anything else. If a comment disputes it with an argument, check the argument: when it is right the item is accepted. An argument about the code counts only with the line that makes it true.`
 
 const refuteTask = (findings) => `${RULES}
 
@@ -94,15 +94,19 @@ A refuter that confirms everything is worth nothing. Give one verdict per findin
 ${JSON.stringify(findings.map((f, i) => ({ number: i + 1, ...f })), null, 1)}`
 
 phase('Audit')
-log(`${target}, round ${round}: ${auditors.length} auditors, ${follow.length} items to follow`)
 const name = (profiles) => profiles.map((p) => p.split('/').pop().replace('.md', '')).join(' + ')
+const reads = auditors.flatMap((profiles) => Array.from({ length: passes }, (_, k) => ({
+  profiles,
+  label: passes > 1 ? `${name(profiles)} (read ${k + 1})` : name(profiles),
+})))
+log(`${target}, round ${round}: ${reads.length} auditors, ${follow.length} items to follow`)
 const [followed, ...audits] = await parallel([
   async () => (follow.length ? agent(followTask, { label: 'follow up', phase: 'Audit', schema: FOLLOWED }) : { followed: [] }),
-  ...auditors.map((profiles) => () => agent(auditTask(profiles), { label: name(profiles), phase: 'Audit', schema: FINDINGS })),
+  ...reads.map((r) => () => agent(auditTask(r.profiles), { label: r.label, phase: 'Audit', schema: FINDINGS })),
 ])
 
-// An agent that died is not one that found nothing.
-const missing = auditors.filter((_, i) => !audits[i]).map(name)
+// An agent that died is not one that found nothing. A profile is covered when one of its reads answered.
+const missing = auditors.filter((profiles) => !reads.some((r, i) => r.profiles === profiles && audits[i])).map(name)
 if (!followed) missing.push('follow up')
 const found = audits.flatMap((a) => (a ? a.findings : []))
 
