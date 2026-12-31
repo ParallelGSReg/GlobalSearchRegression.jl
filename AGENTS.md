@@ -183,6 +183,7 @@ says how to add one.
 | `make-release` | Bump the version, register it with the General registry and check the tag and release |
 | `results-review` | Check a change in a number against its Stata reference, with a checklist that does not accept coverage as proof |
 | `delivery-check` | Trace an issue, PR or release back to what was asked, before closing or shipping it |
+| `grilling` | Question a plan, a design, an ADR or an RFC in rounds, until the user confirms a shared understanding |
 | `retro` | Capture lessons and improve this workspace |
 
 ## Boundaries
