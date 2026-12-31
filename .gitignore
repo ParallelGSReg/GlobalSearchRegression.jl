@@ -1,13 +1,33 @@
+# Julia
 *.jl.cov
 *.jl.*.cov
 *.jl.mem
-.idea
-docs/build
-### Julia template
-*.jl.cov
-*.jl.*.cov
-*.jl.mem
+lcov.info
 deps/deps.jl
-test/data
+docs/build
+# A package does not commit its Manifest: each Julia version resolves its own (Project.toml compat).
+Manifest.toml
+Manifest-v*.toml
+
+# Files the test suite writes into test/
+test/data/*
+!test/data/*.jl
 !test/data/5x10*
 !test/data/20x100.csv
+test/*.csv
+test/summary.txt
+
+# What Python and the linters of tooling/ leave behind
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+
+# MegaLinter's reports (make megalinter)
+megalinter-reports/
+
+# Editors
+.idea
+
+# Agent and tool scratch files (the make-pr skill writes pr-body.tmp)
+*.tmp
+.claude/settings.local.json

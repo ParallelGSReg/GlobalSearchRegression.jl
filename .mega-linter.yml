@@ -1,0 +1,58 @@
+# MegaLinter: the wider set of linters, next to the blocking list of .pre-commit-config.yaml.
+# code-quality.yaml runs it on every pull request and `make megalinter` locally (Docker).
+# https://megalinter.io/latest/config-file/
+
+APPLY_FIXES: none
+
+# The archives, the licence text, the reference datasets and what tools generate.
+FILTER_REGEX_EXCLUDE: "(^(Reproducibility|paper|docs/build|docs/assets|test/reference/stata)/|/templates/|^LICENSE\\.md$|megalinter-reports/)"
+
+# The rules live in each tool's own file.
+MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.json
+YAML_YAMLLINT_CONFIG_FILE: .yamllint.yaml
+ACTION_ZIZMOR_ARGUMENTS: --offline
+# It answers 403 to anything that is not a browser.
+SPELL_LYCHEE_ARGUMENTS: ["--exclude", "researchgate\\.net"]
+
+# These block, and each one measured zero when it entered the list. The rest only report; move one
+# here after its first clean run.
+ENABLE_ERRORS_LINTERS:
+  - ACTION_ACTIONLINT
+  - ACTION_ZIZMOR
+  - EDITORCONFIG_EDITORCONFIG_CHECKER
+  - JSON_JSONLINT
+  - JSON_PRETTIER
+  - MARKDOWN_MARKDOWNLINT
+  - PYTHON_MYPY
+  - PYTHON_PYLINT
+  - PYTHON_PYRIGHT
+  - PYTHON_RUFF
+  - REPOSITORY_BETTERLEAKS
+  - REPOSITORY_CHECKOV
+  - REPOSITORY_GIT_DIFF
+  - REPOSITORY_SECRETLINT
+  - REPOSITORY_TRUFFLEHOG
+  - YAML_PRETTIER
+  - YAML_YAMLLINT
+
+# Reporting because the answer depends on the day and not on the change: the links (lychee), the
+# schemas they download (v8r), and the vulnerability databases (grype, osv-scanner, trivy).
+
+# Off: Ruff already does the work of black, isort, flake8 and bandit; jscpd counts the archives; the table
+# formatter is cosmetic (MD060 is off too); cspell needs a word list of econometrics first.
+DISABLE:
+  - COPYPASTE
+DISABLE_LINTERS:
+  - MARKDOWN_MARKDOWN_TABLE_FORMATTER
+  - PYTHON_BANDIT
+  - PYTHON_BLACK
+  - PYTHON_FLAKE8
+  - PYTHON_ISORT
+  - SPELL_CSPELL
+
+SHOW_ELAPSED_TIME: true
+FLAVOR_SUGGESTIONS: false
+PRINT_ALPACA: false
+GITHUB_COMMENT_REPORTER: false
+GITHUB_STATUS_REPORTER: false
+FILEIO_REPORTER: false

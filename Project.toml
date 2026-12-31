@@ -11,9 +11,24 @@ Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 SharedArrays = "1a1011a3-84de-559e-8e89-a11a2f7dc383"
-Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
+Aqua = "0.8"
 DataFrames = "1.4"
+DelimitedFiles = "1"
+Distributed = "1"
 Distributions = "0.25.80"
+LinearAlgebra = "1"
+Printf = "1"
+Random = "1"
+SharedArrays = "1"
+Test = "1"
 julia = "1"
+
+[extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Aqua", "Random", "Test"]

@@ -1,0 +1,38 @@
+name: Code quality
+
+# MegaLinter over the whole repo on every pull request: the wider set of linters, next to the list that
+# checks.yaml runs. It blocks only on the linters of ENABLE_ERRORS_LINTERS in .mega-linter.yml. Not on
+# push: a merge lands the tree its pull request already linted. `make megalinter` runs it locally.
+
+on: # yamllint disable-line rule:truthy
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  megalinter:
+    name: MegaLinter
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the secret scanners read the history
+      - uses: oxsecurity/megalinter/flavors/python@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          VALIDATE_ALL_CODEBASE: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: megalinter-reports
+          path: megalinter-reports
+          retention-days: 7

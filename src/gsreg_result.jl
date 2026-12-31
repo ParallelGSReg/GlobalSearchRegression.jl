@@ -21,13 +21,13 @@ mutable struct GSRegResult
     parallel               # Number of workers to use
     paneltests             # Perform ANOVA F-test
     id_count               # Number of unique panel IDs
-    SSB                    # Sum of Squares Between
+    data_pooled            # Panel data before the within transformation, with a constant (F test that all u_i=0)
     bestmodelindex         # Best model index         # Time column
     panel_id_column        # Panel ID column
     datadiff               # Data in first differences for panel data tests
     panel_id_columndiff    # Panel ID column for first differences
     in_sample_mask         # In-sample mask
-    in_sample_maskdiff     # In-sample mask for first differences
+    has_lag                # Differences that follow the difference of the previous period
     unique_ids             # Unique IDs
     unique_times           # Unique times
     time_column            # Time column
@@ -58,39 +58,33 @@ mutable struct GSRegResult
             parallel,
             paneltests::Union{Nothing, Bool},
             id_count::Union{Nothing, Int},
-            SSB::Union{Nothing, Float64, Float32, Float16},
+            data_pooled::Union{Nothing, Matrix{Float64}, Matrix{Float32}, Matrix{Float16}},
             bestmodelindex::Int,
             panel_id_column::Union{Nothing, Array{Int}},
             datadiff::Union{Nothing, Array{Float64, 2}, Array{Float32, 2}, Array{Float16, 2}},
             panel_id_columndiff::Union{Nothing, Array{Int}},
             in_sample_mask::BitVector,
-            in_sample_maskdiff::Union{Nothing, BitVector},
+            has_lag::Union{Nothing, BitVector},
             unique_ids::Union{Nothing, Array{Int}},
             unique_times::Union{Nothing, Array{Int}},
             time_column::Union{Nothing, Array{Int}},
-            fixedvars::Union{Nothing, Symbol, Array{Symbol}},  
+            fixedvars::Union{Nothing, Symbol, Array{Symbol}},
             fixedvars_colnum::Union{Nothing, Array{Int}},
             vce::Union{Nothing, String},
         )
         if :r2adj ∉ criteria && size(criteria,1 ) == 0
             push!(criteria, :r2adj)
         end
-        if :rmseout ∉ criteria && outsample != OUTSAMPLE_DEFAULT
-            push!(criteria, :rmseout)
-        end
+        # rmseout is always reported with outsample, but it only ranks the models if it was asked for
+        reported_criteria = outsample != OUTSAMPLE_DEFAULT ? union(criteria, [:rmseout]) : criteria
         nobs = size(data, 1)
         if intercept
             data = Array{datatype}(hcat(data, ones(nobs)))
-            if fixedvars !== nothing
-                push!(fixedvars, :_cons)
-                fixedvars_colnum = push!(fixedvars_colnum, size(data, 2))
-            else 
-                fixedvars = [:_cons]
-                fixedvars_colnum = [size(data, 2)]
-            end
-            push!(datanames, :_cons)
+            fixedvars = [something(fixedvars, Symbol[]); :_cons]
+            fixedvars_colnum = [something(fixedvars_colnum, Int[]); size(data, 2)]
+            datanames = [datanames; :_cons]
         end
-        header = get_result_header(expvars, fixedvars, ttest, residualtests, time, criteria, modelavg, paneltests)
-        new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, SSB, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, in_sample_maskdiff, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
+        header = get_result_header(expvars, fixedvars, ttest, residualtests, time, reported_criteria, modelavg, paneltests)
+        new(depvar, expvars, data, intercept, outsample, criteria, ttest, method, estimator, modelavg, residualtests, time, panel_id, datanames, datatype, nobs, header, orderresults, onmessage, parallel, paneltests, id_count, data_pooled, bestmodelindex, panel_id_column, datadiff, panel_id_columndiff, in_sample_mask, has_lag, unique_ids, unique_times, time_column, fixedvars, fixedvars_colnum, vce)
     end
 end
